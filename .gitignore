@@ -1,0 +1,59 @@
+# Compilación
+bin/
+obj/
+out/
+
+# IDEs
+.idea/
+.vs/
+.vscode/
+*.sln.iml
+*.DotSettings.user
+
+# Archivos temporales
+*.user
+*.suo
+*.userprefs
+*.log
+*.cache
+*.pdb
+*.tmp
+*.bak
+
+# NuGet
+*.nupkg
+*.snupkg
+packages/
+artifacts/
+
+# Publicaciones
+publish/
+
+# Node / Slidev (npm)
+node_modules/
+.slidev/
+dist/
+*.local
+.npm/
+
+# Agentes (configuración, nunca se sube)
+AGENTS.md
+AUDITORIA.md
+TestResults/
+
+# Contenido multimedia y docs (no subir a git)
+/multimedia/
+/doc/
+/ejemplos/
+
+# Evaluación (exámenes, rúbricas, informes: nunca se sube)
+/evaluacion/
+
+# Presentaciones
+*.pptx
+
+# Sistema
+.DS_Store
+
+# Scripts de subida
+upload.sh
