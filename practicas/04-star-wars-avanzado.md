@@ -6,11 +6,11 @@
 
 **UNA GALAXIA DIVIDIDA\!** Después de obtener la victoria en la Batalla de Geonosis, el ejército de droides del Sith Lord JoseLuisGS ha tomado el control de las principales rutas del hiperespacio del Código Limpio...
 
-... La República busca a un joven Padawan programador que pueda ajustar el sistema de apuntado de las naves **X-wing T-65B** en **C\# y .NET**. Debes programar con **POO básica y avanzada** (clases, *enums*, *records* o *structs*, *herencia*, *interfaces* y *polimorfismo*). ¡Usa tu mente, o serás arrojado a la excepción del lado oscuro del Null\!
+... La República busca a un joven Padawan programador que pueda ajustar el sistema de apuntado de las naves **X-wing T-65B** en **C\# y .NET**. Debes programar con **POO básica y avanzada** (clases, *enums*, *records* o *structs*, *herencia*, *interfaces*, *polimorfismo*, *tipos union* y *Result*). ¡Usa tu mente, o serás arrojado a la excepción del lado oscuro del Null\!
 
 -----
 
-## ⚙️ Especificación Funcional del Sistema Avanzado (C\# / .NET)
+## Especificación Funcional del Sistema Avanzado (C\# / .NET)
 
 El sistema se basa en la simulación de combate en la **Cuadrícula de Acción**.
 
@@ -107,6 +107,59 @@ La simulación termina cuando se alcanza el `Tiempo Máximo` o si todos los droi
 <!-- end list -->
 
   * **Documentación Esencial:** El código debe estar **perfectamente documentado** con **comentarios XML** para que se pueda generar la documentación en formato **HTML**, una práctica estándar en C\#.
+
+### 5. Variantes avanzadas: estados y resultados como uniones
+
+Hasta aquí el sistema informa con contadores sueltos y booleanos. En esta unidad hemos aprendido los **tipos union** de C\# 15, y este es el momento de usarlos. Hay tres variantes: las dos primeras van en el enunciado (te las pedimos), y la tercera **la programaremos juntos en clase**.
+
+#### Variante A: el estado de la nave como unión
+
+El X-wing ya no es «vivo o muerto»: su estado es **uno de una lista fija de casos**, y cada caso lleva los datos que necesita. Esto es exactamente lo que modela una `union`:
+
+```csharp
+public record class Operativa(int Escudos);
+public record class Danada(int Escudos, int DañoAcumulado);
+public record class Destruida(string Motivo);
+
+// El estado de la nave ES uno de estos tres casos, ni más ni menos
+public union EstadoNave(Operativa, Danada, Destruida);
+```
+
+**Requisitos:**
+
+  * Cada impacto recibido produce un estado nuevo (los `record` son inmutables: se usa `with`), con estas transiciones: `Operativa` → `Danada` al superar los 25 puntos de daño acumulado; `Danada` → `Destruida` cuando los escudos llegan a 0.
+  * El informe final consume `EstadoNave` con un `switch` **sin brazo `default`**: si mañana añades un cuarto estado («En reparación»), el compilador obligará a actualizar todos los `switch` (error CS8509).
+
+#### Variante B: el resultado de un ataque como unión
+
+El apartado A. «Disparo y Daño» deja de modificar contadores a lo loco: cada disparo **devuelve un resultado tipado** con lo que ha pasado de verdad:
+
+```csharp
+public record class Impacto(int Danio, bool Critico);
+public record class Fallo(string Motivo);          // p. ej. "Sin droide en la posición"
+public record class Esquiva(int Velocidad);         // el SW421 ha esquivado
+public record class Escudo(int DanioAbsorbido);     // el SW447 ha absorbido parte
+
+public union ResultadoAtaque(Impacto, Fallo, Esquiva, Escudo);
+```
+
+**Requisitos:**
+
+  * El método de disparo devuelve `ResultadoAtaque` en lugar de devolver `void` o un `bool`.
+  * Un único `switch` exhaustivo (sin `default`) aplica el efecto de cada caso: `Impacto` descuenta energía (y si es crítico, lo registra), `Fallo` solo incrementa `DisparosRealizados`, `Esquiva` no produce daño y `Escudo` reduce el daño en la cantidad absorbida.
+  * Los contadores (`Aciertos`, `DroidesDestruidos`…) se actualizan **dentro de cada brazo**, no repartidos por el código.
+
+📌 **Ejemplo real:** Es el patrón que usan los servidores de los juegos en línea: cada acción del jugador devuelve un resultado tipado (`Impacto`, `Fallo`, `Crítico`…) que el cliente interpreta, en vez de excepciones o de estados ocultos.
+
+#### Variante C: la que programaremos en clase
+
+Añade un quinto tipo de droide con un mecanismo de defensa nuevo. Esta variante la especificamos aquí y **la programamos juntos en clase**:
+
+  * **`SW808` («El Parásito»):** 10% de aparición (reparte el porcentaje que sobre de los otros cuatro) y 50 puntos de energía máxima.
+  * **Mecanismo de defensa — Absorción:** cuando recibe un impacto, con un 25% de probabilidad **convierte el daño en energía**: se cura la mitad del daño recibido y el resto no le afecta. Si no procede la absorción, recibe el daño normal.
+  * Debe consumirse, como los demás, a través de `ResultadoAtaque`: el brazo `Escudo` o un caso propio decidirá si absorbe o no.
+
+> 📝 **Nota:** Las tres variantes usan tipos union de C\# 15, pero sin genéricos: `ResultadoAtaque` es una unión concreta. En la unidad siguiente verás `Result<T>`, que permitirá reutilizar el mismo resultado para cualquier dominio.
 
 -----
 
