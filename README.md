@@ -27,7 +27,7 @@ UD05. Programación Avanzada Orientada a Objetos. 1DAW. Curso 2026-2027.
 
 ## Presentaciones
 
-- Presentación PDF ([tema claro](#), [tema oscuro](#))
+- Presentación PDF ([tema claro](./presentaciones/UD05-claro.pdf), [tema oscuro](./presentaciones/UD05-oscuro.pdf))
 
 
 ## Resultados de aprendizaje y criterios de evaluación
