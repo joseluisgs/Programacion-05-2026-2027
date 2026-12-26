@@ -40,6 +40,32 @@ No hace falta que empieces de cero: copia tu ejemplo de la UD04 y ve transformá
 - El menú de **Añadir** pregunta primero el tipo (`1. Ordinario` / `2. Libre`) y después pide los datos que correspondan.
 - **Listar e imprimir** deben decidir el formato con un `switch` sobre `Alumno` **sin brazo `default`**: si mañana añades un tercer tipo, el compilador tiene que quejarse (CS8509).
 
+Esta es la jerarquía que vas a montar: una base abstracta que no se instancia y dos subclases `sealed` que sí. Fíjate en que cada subclase añade **sus propios datos**, y que el programa seguirá hablando con el tipo Mayor (`Alumno`) hasta que necesite abrir la jerarquía.
+
+```mermaid
+classDiagram
+    class Alumno {
+        <<abstract>>
+        +int Id
+        +string Dni
+        +string NombreCompleto
+        +double Nota
+    }
+
+    class AlumnoOrdinario {
+        +string Centro
+        +string Curso
+    }
+
+    class AlumnoLibre {
+        +string Sede
+        +DateTime FechaExamen
+    }
+
+    Alumno <|-- AlumnoOrdinario : es un
+    Alumno <|-- AlumnoLibre : es un
+```
+
 La base es esta (las dos subclases las declaras tú, con `sealed`):
 
 ```csharp
