@@ -83,7 +83,7 @@ public interface ICuentasRepository
 {
     /// <summary>
     /// Devuelve la cuenta con ese IBAN o <c>null</c> si no existe
-    /// (patrón típico de <c>FirstOrDefault</c>).
+    /// (búsqueda secuencial por IBAN).
     /// </summary>
     Cuenta? ObtenerPorIban(string iban);
 
@@ -114,26 +114,36 @@ public class CuentasRepositorySql : ICuentasRepository
     }
 }
 
-// 2. Implementación en memoria (la que usan los tests)
+// 2. Implementación en memoria (la que no toca la base de datos)
 public class CuentasRepositoryMemoria : ICuentasRepository
 {
-    private readonly List<Cuenta> _cuentas = [];
+    // Arrays puros (UD03): sin colecciones dinámicas
+    private Cuenta[] _cuentas = new Cuenta[10];
+    private int _total;
 
-    // FirstOrDefault devuelve null cuando no hay coincidencia: de aquí sale el Cuenta?
-    public Cuenta? ObtenerPorIban(string iban) =>
-        _cuentas.FirstOrDefault(c => c.Iban == iban);
+    // Sin coincidencia devolvemos null: de aquí sale el Cuenta?
+    public Cuenta? ObtenerPorIban(string iban)
+    {
+        for (var i = 0; i < _total; i++)
+            if (_cuentas[i].Iban == iban)
+                return _cuentas[i];
+
+        return null;
+    }
 
     public void Guardar(Cuenta cuenta)
     {
-        int indice = _cuentas.FindIndex(c => c.Iban == cuenta.Iban);
-        if (indice >= 0)
-        {
-            _cuentas[indice] = cuenta;   // actualización
-        }
-        else
-        {
-            _cuentas.Add(cuenta);        // alta
-        }
+        for (var i = 0; i < _total; i++)
+            if (_cuentas[i].Iban == cuenta.Iban)
+            {
+                _cuentas[i] = cuenta;   // actualización
+                return;
+            }
+
+        if (_total == _cuentas.Length)
+            Array.Resize(ref _cuentas, _cuentas.Length + 10);   // acordeón de la UD03
+
+        _cuentas[_total++] = cuenta;    // alta
     }
 }
 ```
@@ -150,19 +160,19 @@ public class CuentasController(ICuentasRepository repo)
 }
 ```
 
-La pieza final es el ensamblaje: en un solo sitio decidimos qué implementación usa toda la aplicación. Producción y tests usan **la misma línea de código**, solo cambia el objeto que se inyecta.
+La pieza final es el ensamblaje: en un solo sitio decidimos qué implementación usa toda la aplicación. Producción y las pruebas en memoria usan **la misma línea de código**, solo cambia el objeto que se inyecta.
 
 ```csharp
 // Entorno de producción:
 ICuentasRepository repoProduccion = new CuentasRepositorySql();
 var controllerProd = new CuentasController(repoProduccion);
 
-// Entorno de tests:
+// Entorno de pruebas en memoria:
 ICuentasRepository repoTest = new CuentasRepositoryMemoria();
 var controllerTest = new CuentasController(repoTest);
 ```
 
-📌 **Ejemplo real:** Cualquier API bancaria real (Santander, BBVA, Revolut) guarda sus cuentas en SQL, pero sus tests no tocan esa base de datos: prueban la lógica con una implementación en memoria o con un SQLite efímero. La interfaz es lo que permite ese doble uso sin reescribir una línea de negocio.
+📌 **Ejemplo real:** Cualquier API bancaria real (Santander, BBVA, Revolut) guarda sus cuentas en SQL, pero sus pruebas no tocan esa base de datos: prueban la lógica con una implementación en memoria. La interfaz es lo que permite ese doble uso sin reescribir una línea de negocio.
 
 > 📝 **Nota:** Las carpetas siguen la estructura estándar de los proyectos: el contrato y las implementaciones en `Repositories/`, la lógica de negocio en `Services/` (llega en el 10.4) y las validaciones en `Validators/`. Los modelos (`Cuenta`, `TipoCuenta`) viven en `Models/`.
 
@@ -170,7 +180,7 @@ var controllerTest = new CuentasController(repoTest);
 
 ## 10.2. El problema del `null`
 
-El repositorio devuelve `Cuenta?` y `FirstOrDefault` devuelve `null` cuando no hay coincidencia. Es el patrón real de C#, y está bien… hasta que te das cuenta de lo que significa ese `null`.
+El repositorio devuelve `Cuenta?` , y devuelve `null` cuando no hay coincidencia. Es el patrón real de C#, y está bien… hasta que te das cuenta de lo que significa ese `null`.
 
 El problema es que `null` **no dice por qué**. Puede ser «la cuenta no existe», pero también «la consulta falló», «el IBAN venía mal formado» o «hay un bug en la implementación SQL». El `null` es un sobre en blanco: alguien deja de entregar información y quien lo recibe tiene que adivinar.
 
@@ -217,7 +227,7 @@ public record class Error(string Codigo, string Mensaje);
 public union Resultado(Exito, Error);
 ```
 
-Fíjate en la estructura de `Error`: lleva un `Codigo` (para que el programa y los tests distingan el fallo sin leer textos) y un `Mensaje` (para el usuario). Con el tipo en la mano, el contrato del validador se declara solo:
+Fíjate en la estructura de `Error`: lleva un `Codigo` (para que el programa distinga el fallo sin leer textos) y un `Mensaje` (para el usuario). Con el tipo en la mano, el contrato del validador se declara solo:
 
 ```csharp
 namespace DAWBank.Validators;
@@ -452,41 +462,7 @@ Es una pregunta legítima, y la respuesta tiene dos partes:
 
 📌 **Ejemplo real:** Rust consigue esto con `Option<T>` (hay valor o no hay valor) y `Result<T, E>` (éxito o error): quien busca algo devuelve `Some(valor)` o `None`, y el compilador te obliga a tratar los dos. En .NET, librerías como `CSharpFunctionalExtensions` o `FluentResults` replican ese `Result<T>` porque el problema es el mismo en cualquier lenguaje.
 
-> 📝 **Nota:** ¿Y por qué no se usa `Result` en el repositorio *ahora mismo*, aunque sea verboso? Porque en C# el `null` de `FirstOrDefault` es **tolerable dentro de una capa**: el tipo `Cuenta?` ya lo declara y la gestión estricta de nulos vigila su uso. Lo inaceptable es que ese `null` **cruce fronteras** sin explicarse. Por eso la regla práctica es: el repositorio puede devolver `null`, pero el servicio jamás devuelve `null` ni excepciones por lo esperado: devuelve `Resultado`.
-
-Y esto no es solo teoría para el examen: es lo que hace testable el código. Con el repositorio en memoria y los errores como datos, un test escribe y afirma sobre **códigos**, sin montar bases de datos y sin capturar excepciones:
-
-```csharp
-[TestFixture]
-public class CuentasServiceTests
-{
-    [Test]
-    public void Transferir_SinSaldo_RetornaErrorSaldoInsuficiente()
-    {
-        // Arrange: repositorio EN MEMORIA, ni una línea de SQL
-        var repo = new CuentasRepositoryMemoria();
-        repo.Guardar(new Cuenta("ES9121000418450200051332", "Ana", 10m, TipoCuenta.Corriente));
-        repo.Guardar(new Cuenta("ES9121000418450200051333", "Luis", 0m, TipoCuenta.Ahorro));
-        var servicio = new CuentasService(repo, new ValidadorAperturaCuenta());
-
-        // Act
-        var resultado = servicio.Transferir(
-            "ES9121000418450200051332", "ES9121000418450200051333", 50m);
-
-        // Assert: no miramos textos, miramos el CÓDIGO de error
-        if (resultado is Error error)
-        {
-            error.Codigo.Should().Be("SALDO_INSUFICIENTE");
-        }
-        else
-        {
-            Assert.Fail("Se esperaba un Error, pero llegó un Exito.");
-        }
-    }
-}
-```
-
-Fíjate en lo cómodo que es: montas el escenario en memoria, llamas al servicio y afirmas sobre `error.Codigo`. Si mañana cambias el mensaje para el usuario, **el test no se rompe**, porque afirma sobre el código, no sobre el texto. Ese es el motivo de testing que ya explicamos con el patrón repositorio, llevado hasta el final.
+> 📝 **Nota:** ¿Y por qué no se usa `Result` en el repositorio *ahora mismo*, aunque sea verboso? Porque en C# el `null` del repositorio es **tolerable dentro de una capa**: el tipo `Cuenta?` ya lo declara y la gestión estricta de nulos vigila su uso. Lo inaceptable es que ese `null` **cruce fronteras** sin explicarse. Por eso la regla práctica es: el repositorio puede devolver `null`, pero el servicio jamás devuelve `null` ni excepciones por lo esperado: devuelve `Resultado`.
 
 ---
 
@@ -495,12 +471,11 @@ Fíjate en lo cómodo que es: montas el escenario en memoria, llamas al servicio
 | Concepto | Descripción |
 |----------|-------------|
 | **Patrón repositorio** | Contrato (interfaz) + implementaciones (SQL, memoria) + consumidor que pide la interfaz |
-| **`Cuenta?` del repositorio** | Devuelve `null` cuando no encuentra: es el patrón real de `FirstOrDefault` |
+| **`Cuenta?` del repositorio** | Devuelve `null` cuando no encuentra: es el patrón de una búsqueda sin coincidencia |
 | **Problema del `null`** | No dice por qué falló; olvidarlo da excepción y comprobarlo en silencio oculta el fallo |
 | **Validadores con `Resultado`** | Declaran los códigos de error del dominio (`TITULAR_VACIO`, `SALDO_NEGATIVO`…) |
 | **Servicio** | Valida → consulta → opera → devuelve `Exito`/`Error`; aquí el `null` se vuelve `Error` |
 | **`switch` exhaustivo** | El controlador cubre `Exito` y `Error` sin `default`; el compilador vigila (CS8509) |
-| **Tests con repo en memoria** | Afirman sobre códigos de error, sin SQL ni captura de excepciones |
 | **`Result<T>` (adelanto)** | La unión genérica que permitirá que el repositorio devuelva dato y error juntos |
 
 ## ¿Qué viene después?
@@ -514,5 +489,4 @@ En el punto 11 repasaremos otros aspectos de C#: cómo se pasan los parámetros 
 - [ ] Declarar los códigos de error en el validador: es quien conoce las reglas del dominio
 - [ ] Devolver `Resultado` desde servicios y validadores; reservar las excepciones para fallos irrecoverables
 - [ ] Escribir el `switch` sin `default` para que el compilador vigile la exhaustividad
-- [ ] Testear con el repositorio en memoria afirmando sobre códigos de error, no sobre textos de mensaje
 - [ ] Recordar que, con `Result<T>` (unidad siguiente), el repositorio podrá devolver dato y error a la vez

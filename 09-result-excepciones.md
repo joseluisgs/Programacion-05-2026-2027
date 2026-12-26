@@ -61,13 +61,32 @@ public record class Cuenta(string Iban, string Titular, decimal Saldo, TipoCuent
 // Mini almacén en memoria: lo usan las DOS versiones de este punto
 public class CuentasEnMemoria
 {
-    private readonly Dictionary<string, Cuenta> _cuentas = [];
+    // Arrays puros (UD03): sin colecciones dinámicas
+    private readonly Cuenta[] _cuentas = new Cuenta[10];
+    private int _total;
 
-    public void Alta(Cuenta cuenta) => _cuentas[cuenta.Iban] = cuenta;
+    public void Alta(Cuenta cuenta) => _cuentas[_total++] = cuenta;
 
-    public Cuenta? Buscar(string iban) => _cuentas.GetValueOrDefault(iban);
+    public Cuenta? Buscar(string iban)
+    {
+        for (var i = 0; i < _total; i++)
+            if (_cuentas[i].Iban == iban)
+                return _cuentas[i];
 
-    public void Guardar(Cuenta cuenta) => _cuentas[cuenta.Iban] = cuenta;
+        return null;   // no hay coincidencia
+    }
+
+    public void Guardar(Cuenta cuenta)
+    {
+        for (var i = 0; i < _total; i++)
+            if (_cuentas[i].Iban == cuenta.Iban)
+            {
+                _cuentas[i] = cuenta;   // actualización
+                return;
+            }
+
+        _cuentas[_total++] = cuenta;    // alta (hasta 10; para crecer, el acordeón de la UD03)
+    }
 }
 ```
 

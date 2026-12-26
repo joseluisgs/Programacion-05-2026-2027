@@ -172,7 +172,9 @@ public class Cuadrado : Forma
 
 // Uso
 Forma[] formas = { new Circulo { Radio = 2 }, new Cuadrado { Lado = 3 } };
-double areaTotal = formas.Sum(f => f.Area());
+double areaTotal = 0;
+foreach (var forma in formas)
+    areaTotal += forma.Area();
 Console.WriteLine($"Área total: {areaTotal}");
 
 ```

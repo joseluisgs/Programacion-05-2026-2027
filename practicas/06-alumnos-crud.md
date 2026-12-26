@@ -4,7 +4,6 @@
   - [Fase 3 — El validador con `Resultado`](#fase-3--el-validador-con-resultado)
   - [Fase 4 — Versión A: excepciones](#fase-4--versión-a-excepciones)
   - [Fase 5 — Versión B: `Result`](#fase-5--versión-b-result)
-  - [Fase 6 — Tests](#fase-6--tests)
   - [Ampliación opcional](#ampliación-opcional)
   - [Criterios de evaluación](#criterios-de-evaluación)
   - [Buenas prácticas](#buenas-prácticas)
@@ -263,31 +262,7 @@ string datos = alumno switch
 
 > 📝 **Nota — el precio de no tener genéricos:** `Exito` lleva un campo opcional `Alumno` porque, sin `Result<T>`, no hay dónde meter el dato de las lecturas. Es un `Resultado<Alumno>` hecho a mano; en la UD06 lo haremos bien.
 
-## Fase 6 — Tests
 
-**Objetivos:**
-
-- Montar `AlumnosCrudResult.Test` con **NUnit + FluentAssertions**.
-- Afirmar sobre **`error.Codigo`**, nunca sobre el texto del mensaje.
-
-**Requisitos:**
-
-- El repositorio en memoria **arranca vacío**: el seed de `AlumnoFactory` se mueve a `Program.cs` para que los tests sean deterministas.
-- Un test por cada código del catálogo, con el patrón `Metodo_Condicion_ResultadoEsperado` y secciones AAA comentadas. Como mínimo:
-  - `GetAlumnoById_IdInexistente_RetornaErrorAlumnoNoEncontrado`
-  - `SaveAlumno_DniRepetido_RetornaErrorAlumnoDuplicado`
-  - `Validar_LibreSinSede_RetornaErrorSedeObligatoria`
-  - `Validar_DniConLetraIncorrecta_RetornaErrorDniInvalido`
-  - `DeleteAlumno_IdInexistente_RetornaErrorAlumnoNoEncontrado`
-  - `GetAlumnos_SinDatos_DevuelveVectorVacio` (el listado **no** devuelve error)
-
-```csharp
-// Assert: no miramos textos, miramos el CÓDIGO de error
-if (resultado is Error error)
-    error.Codigo.Should().Be("ALUMNO_NO_ENCONTRADO");
-else
-    Assert.Fail("Se esperaba un Error, pero llegó un Exito.");
-```
 
 ## Ampliación opcional
 
@@ -298,7 +273,6 @@ Ninguna de estas ampliaciones toca el diseño de las fases anteriores: eso es ju
 - **Informe completo:** `GenerarInforme` con `Configuracion.NotaAprobado`, los porcentajes, la **ordenación por burbuja** (DNI ascendente, nota descendente) y el desglose ordinarios / libres.
 - **NIE y pasaporte:** amplía `ValidarDniCompleto` para aceptar también NIE (`X7234567L`) y pasaporte, como viste en la UD03.
 - **Acordeón a medida:** haz configurables `PorcentajeExpansion` y `PorcentajeReduccion` y comprueba en qué momento crece y encoge el vector.
-- **Comparación con `List<Alumno>`:** reimplementa el repositorio con `List<T>` y explica, con números, qué gana y qué pierde el acordeón (y por qué la UD07 te lo va a dar hecho).
 
 ## Criterios de evaluación
 
@@ -311,7 +285,6 @@ Ninguna de estas ampliaciones toca el diseño de las fases anteriores: eso es ju
 | **Validador** | `Resultado Validate(Alumno)` sin `throw`; reutiliza el DNI con letra de control; cubre `CENTRO_VACIO`, `SEDE_OBLIGATORIA` y `FECHA_INVALIDA` |
 | **Versión A** | Excepciones personalizadas, servicio con primary constructor y menú con `try/catch` por tipo |
 | **Versión B** | El mismo servicio devuelve `Resultado`; cada `null` se traduce en `Error` con código; consumidor con `switch` sin `default` |
-| **Tests** | NUnit + FluentAssertions con repositorio en memoria vacío, afirmando sobre `error.Codigo` |
 | **Estilo** | C# 15 (`net11.0`, `LangVersion` 15), `Nullable` estricto, XMLDoc, primary constructors con DI, **sin genéricos propios** |
 
 > ⚠️ **Advertencia:** Penalizan especialmente tres cosas: usar `!` para callar al compilador en lugar de manejar el `null`, meter un `default:` en cualquier `switch` para «cubrir» el caso que falta, y que el servicio devuelva `null` o lance excepciones por errores que el dominio contempla.
@@ -324,5 +297,4 @@ Ninguna de estas ampliaciones toca el diseño de las fases anteriores: eso es ju
 - [ ] Convertir cada `null` del repositorio en un `Error` con código **en la capa que lo detecta**
 - [ ] Reutilizar lo que ya sabes: acordeón de la UD03, validador de DNI de la UD03, menús de la UD04
 - [ ] Escribir los `switch` sin brazo `default` para conservar la exhaustividad (CS8509)
-- [ ] Afirmar en los tests sobre `error.Codigo`, nunca sobre el texto del mensaje
 - [ ] Reservar las excepciones para lo que el llamante **no puede manejar razonablemente**

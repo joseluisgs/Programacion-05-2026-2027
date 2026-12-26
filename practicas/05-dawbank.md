@@ -4,7 +4,6 @@
   - [Fase 3 — Versión con excepciones](#fase-3-versión-con-excepciones)
   - [Fase 4 — Versión con `Result`](#fase-4-versión-con-result)
   - [Fase 5 — Operaciones completas](#fase-5-operaciones-completas)
-  - [Fase 6 — Tests](#fase-6-tests)
   - [Ampliación opcional](#ampliación-opcional)
   - [Criterios de evaluación](#criterios-de-evaluación)
   - [Buenas prácticas](#buenas-prácticas)
@@ -15,11 +14,11 @@
 
 En la UD04 dejaste montado DAWBank con excepciones: un `Banco` que lanzaba errores cada vez que algo no cuadraba y una vista que los capturaba con `try/catch`. En esta práctica vas a **reconstruir ese mismo banco entero, capa a capa**, con la arquitectura de la UD05: modelo `record`, patrón repositorio, validadores, servicio y controlador, y con la unión `Resultado` del punto 9 en lugar de excepciones para lo que es un fallo esperado.
 
-Lo harás **por fases y en dos tiempos**: primero una versión con excepciones —el puente con la UD04— y después la misma lógica reescrita con `Result`, para que puedas compararlas con las tuyas. Al final tendrás un DAWBank completo y testeado con NUnit y FluentAssertions.
+Lo harás **por fases y en dos tiempos**: primero una versión con excepciones —el puente con la UD04— y después la misma lógica reescrita con `Result`, para que puedas compararlas con las tuyas. Al final tendrás un DAWBank completo, capa a capa.
 
-> 💡 **Consejo:** No te saltes fases: cada una apoya en la anterior. Sin repositorio no hay servicio, sin `Resultado` no hay controlador exhaustivo y sin servicio no hay nada que testear. Y recuerda el límite de esta unidad: **aquí no hay genéricos** — `Result<T>` llega en la UD06.
+> 💡 **Consejo:** No te saltes fases: cada una apoya en la anterior. Sin repositorio no hay servicio, sin `Resultado` no hay controlador exhaustivo y sin servicio no hay nada que comprobar. Y recuerda el límite de esta unidad: **aquí no hay genéricos** — `Result<T>` llega en la UD06.
 
-📌 **Ejemplo real:** Cualquier API bancaria real (Santander, BBVA, Revolut) guarda sus cuentas en SQL, pero sus tests no tocan esa base de datos: prueban la lógica con un repositorio en memoria, exactamente como harás tú en la Fase 6. La interfaz es lo que permite ese doble uso sin reescribir una línea de negocio.
+📌 **Ejemplo real:** Cualquier API bancaria real (Santander, BBVA, Revolut) guarda sus cuentas en SQL, pero sus tests no tocan esa base de datos: prueban la lógica con un repositorio en memoria, exactamente como harás tú en la Fase 1. La interfaz es lo que permite ese doble uso sin reescribir una línea de negocio.
 
 ## Fase 1 — El dominio y el repositorio
 
@@ -74,7 +73,7 @@ public interface ICuentasRepository
 {
     /// <summary>
     /// Devuelve la cuenta con ese IBAN o <c>null</c> si no existe
-    /// (patrón típico de <c>FirstOrDefault</c>).
+    /// (búsqueda secuencial por IBAN).
     /// </summary>
     Cuenta? ObtenerPorIban(string iban);
 
@@ -83,33 +82,43 @@ public interface ICuentasRepository
 }
 ```
 
-La primera implementación es la de mentira —en memoria—, que es la que usarás en los tests y en las demos. Es intercambiable con cualquier otra porque cumple el mismo contrato.
+La primera implementación es la de mentira —en memoria—, que es la que usarás en las demos y para probar sin base de datos. Es intercambiable con cualquier otra porque cumple el mismo contrato.
 
 ```csharp
 using DAWBank.Models;
 
 namespace DAWBank.Repositories;
 
-/// <summary>Implementación en memoria: la que usan los tests y las demos.</summary>
+/// <summary>Implementación en memoria: la que no toca la base de datos.</summary>
 public class CuentasRepositoryMemoria : ICuentasRepository
 {
-    private readonly List<Cuenta> _cuentas = [];
+    // Arrays puros (UD03): sin colecciones dinámicas
+    private Cuenta[] _cuentas = new Cuenta[10];
+    private int _total;
 
-    // FirstOrDefault devuelve null cuando no hay coincidencia: de aquí sale el Cuenta?
-    public Cuenta? ObtenerPorIban(string iban) =>
-        _cuentas.FirstOrDefault(c => c.Iban == iban);
+    // Sin coincidencia devolvemos null: de aquí sale el Cuenta?
+    public Cuenta? ObtenerPorIban(string iban)
+    {
+        for (var i = 0; i < _total; i++)
+            if (_cuentas[i].Iban == iban)
+                return _cuentas[i];
+
+        return null;
+    }
 
     public void Guardar(Cuenta cuenta)
     {
-        int indice = _cuentas.FindIndex(c => c.Iban == cuenta.Iban);
-        if (indice >= 0)
-        {
-            _cuentas[indice] = cuenta;   // actualización
-        }
-        else
-        {
-            _cuentas.Add(cuenta);        // alta
-        }
+        for (var i = 0; i < _total; i++)
+            if (_cuentas[i].Iban == cuenta.Iban)
+            {
+                _cuentas[i] = cuenta;   // actualización
+                return;
+            }
+
+        if (_total == _cuentas.Length)
+            Array.Resize(ref _cuentas, _cuentas.Length + 10);   // acordeón de la UD03
+
+        _cuentas[_total++] = cuenta;    // alta
     }
 }
 ```
@@ -161,10 +170,9 @@ DAWBank/
 │   └── CuentasService.cs             ← Fases 3, 4 y 5
 ├── Controllers/
 │   └── CuentasController.cs          ← Fase 4
-└── DAWBank.Test/                     ← Fase 6
 ```
 
-> 💡 **Truco:** Como el programa pide la **interfaz** (`ICuentasRepository`) y no la clase, podrás cambiar de memoria a JSON o a SQL **sin tocar ni una línea** del servicio. Eso es el DIP (Principio de Inversión de Dependencias) del punto 8, y en la Fase 6 es lo que hará posible testear sin montar nada.
+> 💡 **Truco:** Como el programa pide la **interfaz** (`ICuentasRepository`) y no la clase, podrás cambiar de memoria a SQL **sin tocar ni una línea** del servicio. Eso es el DIP (Principio de Inversión de Dependencias) del punto 8.
 
 ## Fase 2 — Validadores
 
@@ -189,7 +197,7 @@ namespace DAWBank.Models;
 public record class Exito(string Mensaje);
 
 /// <summary>
-/// Desenlace fallido: <c>Codigo</c> para el programa y los tests, <c>Mensaje</c> para el usuario.
+/// Desenlace fallido: <c>Codigo</c> para el programa, <c>Mensaje</c> para el usuario.
 /// </summary>
 public record class Error(string Codigo, string Mensaje);
 
@@ -197,7 +205,7 @@ public record class Error(string Codigo, string Mensaje);
 public union Resultado(Exito, Error);
 ```
 
-Fíjate en la estructura de `Error`: lleva un `Codigo` para que el programa y los tests distingan el fallo **sin leer textos**, y un `Mensaje` para enseñárselo al usuario. Con el tipo en la mano, el contrato del validador se declara solo.
+Fíjate en la estructura de `Error`: lleva un `Codigo` para que el programa distinga el fallo **sin leer textos**, y un `Mensaje` para enseñárselo al usuario. Con el tipo en la mano, el contrato del validador se declara solo.
 
 ```csharp
 namespace DAWBank.Validators;
@@ -638,7 +646,7 @@ El controlador solo gana un método por operación, todos delegando en el mismo 
         Mostrar(servicio.Retirar(iban, cantidad));
 ```
 
-Y este es el `Program.cs` que ensambla toda la cadena DAWBank. Fíjate en que **en un solo sitio** decidimos qué implementación del repositorio usa la aplicación: producción y tests usan la misma línea de código, solo cambia el objeto que se inyecta.
+Y este es el `Program.cs` que ensambla toda la cadena DAWBank. Fíjate en que **en un solo sitio** decidimos qué implementación del repositorio usa la aplicación: producción y las pruebas en memoria usan la misma línea de código, solo cambia el objeto que se inyecta.
 
 ```csharp
 using DAWBank.Controllers;
@@ -669,117 +677,13 @@ controlador.Transferir("ES9121000418450200051332", "ES9121000418450200051332", 1
 
 Nada de `try/catch`, nada de excepciones por lo esperado: cada operación termina con un `Exito` o con un `Error` perfectamente identificable.
 
-## Fase 6 — Tests
 
-**Objetivos:**
-
-- Montar un proyecto de tests con **NUnit + FluentAssertions**.
-- Testear el servicio con el repositorio **en memoria**, afirmando sobre **códigos de error**, no sobre textos.
-
-**Requisitos:**
-
-- Proyecto `DAWBank.Test` dentro de la solución, con `Nullable` estricto y referencias a NUnit 4, NUnit3TestAdapter, FluentAssertions y Microsoft.NET.Test.Sdk.
-- Estructura de carpetas que refleje la del proyecto principal (`Services/`, `Validators/`…).
-- Nombres de método con el patrón `Metodo_Condicion_ResultadoEsperado` y secciones AAA comentadas (`Arrange`, `Act`, `Assert`).
-- Un test completo como mínimo por cada código del catálogo.
-
-Con el repositorio en memoria y los errores como datos, un test monta el escenario, llama al servicio y afirma sobre un **código**: sin bases de datos y sin capturar excepciones. Así queda el `.csproj` de tests (los paquetes son los del curso):
-
-```xml
-<Project Sdk="Microsoft.NET.Sdk">
-    <PropertyGroup>
-        <TargetFramework>net11.0</TargetFramework>
-        <LangVersion>15</LangVersion>
-        <ImplicitUsings>enable</ImplicitUsings>
-        <Nullable>enable</Nullable>
-        <IsPackable>false</IsPackable>
-    </PropertyGroup>
-
-    <ItemGroup>
-        <PackageReference Include="coverlet.collector" Version="6.0.4" />
-        <PackageReference Include="FluentAssertions" Version="6.12.2" />
-        <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.0" />
-        <PackageReference Include="NUnit" Version="4.3.2" />
-        <PackageReference Include="NUnit.Analyzers" Version="4.7.0" />
-        <PackageReference Include="NUnit3TestAdapter" Version="5.0.0" />
-    </ItemGroup>
-
-    <ItemGroup>
-        <ProjectReference Include="..\DAWBank\DAWBank.csproj" />
-    </ItemGroup>
-</Project>
-```
-
-Este es **un test completo de ejemplo**, con todas las secciones: monta el banco en memoria, intenta transferir sin saldo y comprueba el **código** del error devuelto.
-
-```csharp
-using DAWBank.Models;
-using DAWBank.Repositories;
-using DAWBank.Services;
-using DAWBank.Validators;
-using FluentAssertions;
-using NUnit.Framework;
-
-namespace DAWBank.Test.Services;
-
-/// <summary>Tests del servicio de cuentas con el repositorio EN MEMORIA.</summary>
-[TestFixture]
-public class CuentasServiceTests
-{
-    [Test]
-    public void Transferir_SinSaldo_RetornaErrorSaldoInsuficiente()
-    {
-        // Arrange: repositorio EN MEMORIA, ni una línea de SQL
-        var repo = new CuentasRepositoryMemoria();
-        repo.Guardar(new Cuenta("ES9121000418450200051332", "Ana", 10m, TipoCuenta.Corriente));
-        repo.Guardar(new Cuenta("ES9121000418450200051333", "Luis", 0m, TipoCuenta.Ahorro));
-        var servicio = new CuentasService(repo, new ValidadorAperturaCuenta());
-
-        // Act
-        Resultado resultado = servicio.Transferir(
-            "ES9121000418450200051332", "ES9121000418450200051333", 50m);
-
-        // Assert: no miramos textos, miramos el CÓDIGO de error
-        if (resultado is Error error)
-        {
-            error.Codigo.Should().Be("SALDO_INSUFICIENTE");
-        }
-        else
-        {
-            Assert.Fail("Se esperaba un Error, pero llegó un Exito.");
-        }
-    }
-}
-```
-
-Completando la cobertura del catálogo, estos son los tests que deberías tener (nombres con el patrón `Metodo_Condicion_ResultadoEsperado`):
-
-- `AbrirCuenta_TitularVacio_RetornaErrorTitularVacio` → `TITULAR_VACIO`
-- `AbrirCuenta_SaldoInicialNegativo_RetornaErrorSaldoNegativo` → `SALDO_NEGATIVO`
-- `AbrirCuenta_IbanRepetido_RetornaErrorCuentaExiste` → `CUENTA_EXISTE`
-- `Retirar_CantidadNegativa_RetornaErrorCantidadInvalida` → `CANTIDAD_INVALIDA`
-- `Transferir_CuentaInexistente_RetornaErrorCuentaNoEncontrada` → `CUENTA_NO_ENCONTRADA`
-- `Transferir_OrigenIgualDestino_RetornaErrorMismaCuenta` → `MISMA_CUENTA`
-- `AbrirCuenta_DatosValidos_RetornaExito` → el caso feliz, afirmando que el resultado **es** un `Exito`
-
-> ⚠️ **Advertencia:** No afirmes nunca sobre `error.Mensaje`. Si mañana cambias el texto para el usuario, romperás tests que estaban bien: el mensaje es para las personas, el **código** es para el programa. Por eso `Error` lleva los dos campos.
-
-> 💡 **Consejo:** Ejecuta los tests desde la consola con `dotnet test --verbosity normal` y desde Rider con el explorador de tests de JetBrains. Si alguno falla, el mensaje te dirá qué código esperabas y cuál llegó: es la misma información que usarías para corregir el servicio.
-
-📌 **Ejemplo real:** Los bancos y las fintechs mantienen suites de miles de tests que corren contra datos de prueba en memoria o en contenedores efímeros: jamás contra la base de datos de producción. Tú estás montando exactamente el mismo esqueleto, en miniatura.
 
 ## Ampliación opcional
 
 Si terminas antes de tiempo o quieres subir la nota, elige una (o las tres). Todas son posibles **sin reescribir lo anterior**: eso es precisamente lo que aporta la arquitectura por capas.
 
 **Menú interactivo.** Sustituye las llamadas en guion del `Program.cs` por un menú en bucle con las cuatro operaciones —abrir, ingresar, retirar, transferir— más consultar y listar, con lectura segura de números (coma o punto) como en la práctica de la UD04. Cada opción solo tiene que llamar al controlador y dejar que `Mostrar` pinte el resultado: **no hace falta ningún `try/catch`** para los errores de negocio.
-
-**Persistencia en JSON.** Crea `Repositories/CuentasRepositoryJson.cs`, que implementa `ICuentasRepository`, usando `System.Text.Json`: carga el fichero al arrancar y lo reescribe en cada `Guardar`. Como el servicio pide la **interfaz**, el cambio se reduce a una línea en el `Program.cs`:
-
-```csharp
-// ICuentasRepository repo = new CuentasRepositoryMemoria();   // antes
-ICuentasRepository repo = new CuentasRepositoryJson("cuentas.json");  // después
-```
 
 **Transferencias con comisión.** Aplica una comisión del 1 % —con un mínimo de 0,10 €— cobrada a la cuenta origen: suma una regla nueva al servicio y un código propio, por ejemplo `COMISION_INSUFICIENTE`, cuando el saldo no cubra la cantidad más la comisión. Fíjate en que, aunque añades un **código** nuevo, el `switch` del controlador sigue compilando sin tocarlo: solo rompería si añadieras un **caso** nuevo a la unión `Resultado`. Esa es la diferencia entre error y caso, en carne propia.
 
@@ -796,7 +700,6 @@ Esta es la rúbrica con la que se revisará la práctica. Marca cada punto cuand
 | 5 | Servicio con `Resultado`; el `null` se traduce en `Error` | `CUENTA_NO_ENCONTRADA` en el servicio; nunca un `null` devuelto |
 | 6 | `switch` exhaustivo sin `default` en el controlador | Quitar un brazo hace fallar la compilación con CS8509 |
 | 7 | `AbrirCuenta`, `Ingresar`, `Retirar` y `Transferir` devuelven `Resultado` | Ninguna operación lanza excepción por un fallo esperado |
-| 8 | Tests NUnit + FluentAssertions con repositorio en memoria | Las aserciones miran `error.Codigo`, no `error.Mensaje` |
 
 ## Buenas prácticas
 
@@ -806,5 +709,4 @@ Esta es la rúbrica con la que se revisará la práctica. Marca cada punto cuand
 - [ ] Declarar los códigos de error en el validador: es quien conoce las reglas del dominio
 - [ ] Devolver `Resultado` desde servicios y validadores; reservar las excepciones para fallos irrecoverables
 - [ ] Escribir el `switch` sin brazo `default` para conservar la exhaustividad (CS8509)
-- [ ] Testear con el repositorio en memoria afirmando sobre códigos de error, no sobre textos de mensaje
 - [ ] Primero el diseño en papel —capas, algoritmos y códigos de error—, luego el IDE

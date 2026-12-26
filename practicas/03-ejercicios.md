@@ -253,7 +253,7 @@ Monta la cadena completa de una entidad (alumnos, libros, productos…), igual q
 1.  Interfaz de repositorio con las operaciones CRUD, donde `Obtener` devuelve `Entidad?` (`null` si no existe), más una implementación en memoria.
 2.  Validador que devuelve `Resultado` con códigos de error del dominio.
 3.  Servicio con **primary constructor** que combine repositorio y validador, traduzca cada `null` en un `Error` con código y devuelva siempre `Resultado`.
-4.  Consumidor con `switch` exhaustivo sin `default` y un test NUnit que afirme sobre `error.Codigo`.
+4.  Consumidor con `switch` exhaustivo sin `default`.
 
 **Análisis:**
 Justifica por qué el `null` del repositorio no debe cruzar fronteras y qué ganas respecto a devolver excepciones desde el servicio.

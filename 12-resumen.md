@@ -150,7 +150,7 @@ Repasamos lo esencial tema a tema. Cada bloque es una ficha de repaso rápido.
 - **Errores de negocio como datos:** saldo insuficiente o cuenta inexistente son desenlaces conocidos → una `union` los modela y el compilador obliga a tratarlos
 - **Patrón repositorio:** contrato (interfaz) + implementaciones (SQL y memoria) + consumidor que pide la interfaz
 - **Del `null` al `Error`:** el servicio traduce «no encontrado» en un error con código; los validadores declaran los códigos del dominio
-- **Controlador exhaustivo:** `switch` sobre `Resultado` sin `default`, y tests que afirman sobre códigos, no sobre textos
+- **Controlador exhaustivo:** `switch` sobre `Resultado` sin `default`; si falta un caso, error CS8509
 
 📌 **Ejemplo real:** Un banco real te devuelve códigos de error («SALDO_INSUFICIENTE»), no una excepción cruda: el error es un dato que el sistema interpreta y la API traduce a un código HTTP.
 
@@ -240,7 +240,7 @@ Antes de dar por cerrado el tema, asegúrate de poder responder **SÍ** a estas 
 5. **Aplica SOLID** a una clase que hace cinco cosas: divídela por responsabilidades y explica qué principio has aplicado en cada cambio.
 6. **Implementa la misma transferencia** dos veces: una con excepciones personalizadas y otra con una unión de dominio; compara las firmas resultantes.
 7. **Monta la cadena DAWBank** (repositorio en memoria, validador, servicio y controlador) y añade un código de error nuevo sin tocar el `switch` del controlador.
-8. **Escribe un test** NUnit que afirme sobre el código de error devuelto por el servicio, sin capturar excepciones.
+8. **Escribe un `switch` exhaustivo** sobre la jerarquía de alumnos de la práctica 6 (ordinario y libre) y comprueba el error CS8509 al quitar un caso.
 9. **Compara `ref`, `out` e `in`** en un método que calcule el área de un rectángulo; explica por qué en un `struct` `in` protege todo y en una clase solo la variable.
 10. **Revisa el `.csproj`** de un proyecto antiguo: ajusta `LangVersion`, `Nullable` y `TreatWarningsAsErrors` y corrige los avisos que aparezcan.
 
