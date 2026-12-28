@@ -38,7 +38,7 @@ UD05. Programación Avanzada Orientada a Objetos. 1DAW. Curso 2026-2027.
 
 ## Resultados de aprendizaje y criterios de evaluación
 
-- RA 4: Desarrolla programas organizados en clases analizando y aplicando los principios de la programación orientada a objetos.
+- RA4: Desarrolla programas organizados en clases analizando y aplicando los principios de la programación orientada a objetos.
 
   - CCEE:
 
@@ -46,7 +46,7 @@ UD05. Programación Avanzada Orientada a Objetos. 1DAW. Curso 2026-2027.
     - h) Se han creado y utilizado métodos estáticos.
     - i) Se han creado y utilizado conjuntos y librerías de clases.
 
-- RA 7: Desarrolla programas aplicando características avanzadas de los lenguajes orientados a objetos y del entorno de programación.
+- RA7: Desarrolla programas aplicando características avanzadas de los lenguajes orientados a objetos y del entorno de programación.
 
   - CCEE:
 
