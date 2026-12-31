@@ -55,7 +55,7 @@ graph TD
     T7 --> A7["IS-A frente a HAS-A"]
     T8 --> A8["SRP, OCP, LSP, ISP, DIP"]
     T9 --> A9["Excepción solo excepcional"]
-    T10 --> A10["null traducido a Error"]
+    T10 --> A10["null traducido a error tipado"]
     T11 --> A11["ref, out, in y .csproj"]
 
     style UD05 fill:#2196F3,color:#fff
@@ -149,8 +149,9 @@ Repasamos lo esencial tema a tema. Cada bloque es una ficha de repaso rápido.
 - **Excepciones solo para lo excepcional:** infraestructura caída, bugs, imposible de manejar
 - **Errores de negocio como datos:** saldo insuficiente o cuenta inexistente son desenlaces conocidos → una `union` los modela y el compilador obliga a tratarlos
 - **Patrón repositorio:** contrato (interfaz) + implementaciones (SQL y memoria) + consumidor que pide la interfaz
-- **Del `null` al `Error`:** el servicio traduce «no encontrado» en un error con código; los validadores declaran los códigos del dominio
-- **Controlador exhaustivo:** `switch` sobre `Resultado` sin `default`; si falta un caso, error CS8509
+- **Del `null` al error tipado:** el servicio traduce «no encontrado» en un `CuentaError` con código; los errores de negocio viven en `Errors/` como jerarquía `abstract` + `sealed`
+- **Todo tipado, de punta a punta:** ni strings de éxito ni excepciones por lo esperado; el error es parte del dominio de la operación y las excepciones se quedan solo para lo excepcional
+- **Controlador exhaustivo:** `switch` sobre `Result` sin `default`; si falta un caso, error CS8509
 
 📌 **Ejemplo real:** Un banco real te devuelve códigos de error («SALDO_INSUFICIENTE»), no una excepción cruda: el error es un dato que el sistema interpreta y la API traduce a un código HTTP.
 
@@ -174,7 +175,7 @@ Repasamos lo esencial tema a tema. Cada bloque es una ficha de repaso rápido.
 | **Métodos que devuelven `object` o `dynamic` sin control** | Pierdes tipado y seguridad | Usa tipos concretos o una `union` cuando el conjunto lo conoces |
 | **Interfaces gigante** | Todas las implementaciones arrastran métodos que no usan (ISP) | Interfaces pequeñas y específicas |
 | **Depender de clases concretas** | El código no se puede testear ni cambiar (DIP) | Pide interfaces en el constructor |
-| **Lanzar excepción por un error de negocio** | Control de flujo caro y firma que no dice nada | Devuelve `Result`/`Resultado` con error tipado |
+| **Lanzar excepción por un error de negocio** | Control de flujo caro y firma que no dice nada | Devuelve `Result` con error tipado |
 | **Devolver `null` desde un servicio** | El `null` no explica nada y rompe en runtime | Traduce el `null` a `Error` con código en la capa que lo detecta |
 | **Capturar `Exception` genérica primero** | Se come los errores específicos | Ordena de lo específico a lo genérico |
 | **Olvidar `Console.OutputEncoding`** | Los emojis de la consola se rompen | Actívalo tras los `using`, antes del primer código |
@@ -194,7 +195,7 @@ Antes de dar por cerrado el tema, asegúrate de poder responder **SÍ** a estas 
 - [ ] ¿Declaro una `union` y escribo un `switch` exhaustivo sobre ella?
 - [ ] ¿Defiendo la regla «excepciones solo para lo excepcional» con un ejemplo?
 - [ ] ¿Declaro los cinco principios SOLID con una frase cada uno?
-- [ ] ¿Monto un repositorio con interfaz, un validador y un servicio que devuelvan `Resultado`?
+- [ ] ¿Monto un repositorio con interfaz, un validador y un servicio que devuelvan `Result`?
 - [ ] ¿Conozco la diferencia entre `ref`, `out` e `in`?
 - [ ] ¿Sé qué propiedades debe tener un `.csproj` de calidad?
 
@@ -226,7 +227,8 @@ Antes de dar por cerrado el tema, asegúrate de poder responder **SÍ** a estas 
 | **SRP** | Responsabilidad única: una razón para cambiar por clase |
 | **DIP** | Inversión de dependencias: depende de abstracciones |
 | **Excepción** | Objeto que describe un fallo excepcional de ejecución |
-| **`Result` / `Resultado`** | Unión que modela éxito o error como datos |
+| **`Result`** | Unión que modela como datos el éxito (tipos con su dato) y el error (jerarquía `Errors/`) |
+| **Jerarquía de errores** | `abstract record XError(Codigo, Mensaje)` con hojas `sealed` en `Errors/`, una por fallo de negocio |
 | **Patrón repositorio** | Contrato de acceso a datos con implementaciones intercambiables |
 | **Validador** | Componente que devuelve los errores de un dominio como datos |
 | **`ref` / `out` / `in`** | Modificadores de paso de parámetros por referencia |
