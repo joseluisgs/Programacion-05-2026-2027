@@ -26,7 +26,7 @@ UD05. Programación Avanzada Orientada a Objetos. 1DAW. Curso 2026-2027.
 - [Herencia](https://youtu.be/EBxz-Kf-s7I)
 - [Interfaces](https://youtu.be/49kRcURKiPQ)
 - [Polimorfismo](https://youtu.be/7W03gsglvJ0)
-- [Herencia vs Composición](https://youtu.be/6cIMkXkTfQk)
+- [Herencia vs composición](https://youtu.be/6cIMkXkTfQk)
 - [Tipos union](https://youtu.be/dsisudldiZo)
 - [Principios SOLID](https://youtu.be/HGC4zTJEXls)
 - [Lista de reproducción](https://www.youtube.com/playlist?list=PLK1PMlIrqj3c)
