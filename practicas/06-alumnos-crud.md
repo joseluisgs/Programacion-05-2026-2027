@@ -1,7 +1,7 @@
 - [Práctica 6: Repositorio de alumnos (CRUD) con dos versiones](#práctica-6-repositorio-de-alumnos-crud-con-dos-versiones)
   - [Fase 1 — El modelo: una jerarquía de alumnos](#fase-1--el-modelo-una-jerarquía-de-alumnos)
   - [Fase 2 — El repositorio con acordeón, tras una interfaz](#fase-2--el-repositorio-con-acordeón-tras-una-interfaz)
-  - [Fase 3 — El validador con `Resultado`](#fase-3--el-validador-con-resultado)
+  - [Fase 3 — El validador con `Result`](#fase-3--el-validador-con-result)
   - [Fase 4 — Versión A: excepciones](#fase-4--versión-a-excepciones)
   - [Fase 5 — Versión B: `Result`](#fase-5--versión-b-result)
   - [Ampliación opcional](#ampliación-opcional)
@@ -32,19 +32,19 @@ No hace falta que empieces de cero: copia tu ejemplo de la UD04 y ve transformá
 
 **Requisitos:**
 
-- `Alumno` pasa a ser **abstracto**: conserva `Id` (`init`, lo pone el repositorio), `Dni` y `NombreCompleto` (`required`) y `Nota`.
+- `Alumno` pasa a ser **`closed`** (C# 15: implícitamente abstracto, no se instancia y la jerarquía queda cerrada para fuera del ensamblado): conserva `Id` (`init`, lo pone el repositorio), `Dni` y `NombreCompleto` (`required`) y `Nota`.
 - **`AlumnoOrdinario : Alumno`** (`sealed`) añade: `Centro` (el IES donde está matriculado) y `Curso` (1.º / 2.º).
 - **`AlumnoLibre : Alumno`** (`sealed`) añade: `Sede` (dónde se examina) y `FechaExamen` (debe ser **posterior a hoy**).
 - `AlumnoFactory.DemoData()` devuelve una mezcla de los dos tipos (por ejemplo, 2 ordinarios y 1 libre).
 - El menú de **Añadir** pregunta primero el tipo (`1. Ordinario` / `2. Libre`) y después pide los datos que correspondan.
-- **Listar e imprimir** deben decidir el formato con un `switch` sobre `Alumno` **sin brazo `default`**: si mañana añades un tercer tipo, el compilador tiene que quejarse (CS8509).
+- **Listar e imprimir** deben decidir el formato con un `switch` sobre `Alumno` **sin brazo `default`**: si mañana añades un tercer tipo, el compilador tiene que quejarse (CS8509). ⚠️ Ojo: eso **solo** funciona con `closed` — un `abstract` a secas no lo demuestra, porque cualquier otro ensamblado podría añadir subclases (pruébalo).
 
 Esta es la jerarquía que vas a montar: una base abstracta que no se instancia y dos subclases `sealed` que sí. Fíjate en que cada subclase añade **sus propios datos**, y que el programa seguirá hablando con el tipo Mayor (`Alumno`) hasta que necesite abrir la jerarquía.
 
 ```mermaid
 classDiagram
     class Alumno {
-        <<abstract>>
+        <<closed>>
         +int Id
         +string Dni
         +string NombreCompleto
@@ -65,22 +65,9 @@ classDiagram
     Alumno <|-- AlumnoLibre : es un
 ```
 
-La base es esta (las dos subclases las declaras tú, con `sealed`):
+Lo que tienes que declarar, en una frase: la base `Alumno` es un **`record closed`** (C# 15) con `Id` (`init`, con valor por defecto 0), `Dni` y `NombreCompleto` (ambos `required`) y `Nota` (con 0 por defecto); después vienen `AlumnoOrdinario` y `AlumnoLibre`, cada uno **`sealed`** y con sus propios campos.
 
-```csharp
-namespace AlumnosCrud.Models;
-
-/// <summary>Alumno: tipo Mayor de la jerarquía. No se instancia: solo sus subclases.</summary>
-public abstract record Alumno
-{
-    public int Id { get; init; } = 0;
-    public required string Dni { get; init; }
-    public required string NombreCompleto { get; init; }
-    public double Nota { get; init; }
-}
-```
-
-> 📝 **Nota — por qué `abstract`:** un alumno «a secas» no existe en el centro: siempre es ordinario o libre. La base abstracta obliga a elegir tipo al crear y, además, hace que un `switch` sobre `Alumno` sea **exhaustivo** por compilador, porque las subclases son `sealed`.
+> 📝 **Nota — por qué `closed`:** un alumno «a secas» no existe en el centro: siempre es ordinario o libre. La base `closed` obliga a elegir tipo al crear **y**, además, hace que un `switch` sobre `Alumno` sea **exhaustivo** por compilador (CS8509 si falta un brazo), porque el conjunto de tipos queda cerrado en tu ensamblado. Con un `abstract` a secas eso no ocurre: el compilador no puede garantizar que no existan más subclases.
 
 > 💡 **Truco:** Los `record` conservan el tipo real con `with`: si haces `alumno with { Nota = 9 }` donde `alumno` es de tipo `Alumno` pero el objeto es un `AlumnoLibre`, **el resultado sigue siendo un `AlumnoLibre`** y no pierdes `Sede` ni `FechaExamen`.
 
@@ -96,13 +83,14 @@ public abstract record Alumno
 
 - Interfaz `IAlumnosRepository` con las operaciones de siempre: `GetAll`, `GetById`, `Save`, `Update`, `Delete` y `TotalAlumnos`.
 - `GetById`, `Update` y `Delete` devuelven **`Alumno?`**: `null` = «no hay coincidencia».
+- `Update` recibe la **id aparte** (`Update(int id, Alumno alumno)`): si no coincide con la del objeto, `ArgumentException`.
 - Implementación con **`Alumno?[]`** y `Configuracion` (la de la UD04): `TamanoInicial = 10`, `IncrementoTamano = 10`, **`PorcentajeExpansion = 80`**, `PorcentajeReduccion = 50`.
 - **Expandir** cuando el uso llegue al 80 %; **reducir** por debajo del 50 %, **compactando antes** (el `Array.Resize` no quita los `null`).
 - **Borrado lógico** (se anula la posición) y `GetAll()` devolviendo un vector **compacto**, sin huecos.
 - Ids correlativos con `with` (el `record` es inmutable).
 - Fuera `GetInstance()`: el repositorio se crea una vez y se **inyecta**.
 
-La interfaz y los dos puntos donde el ejemplo de la UD04 venían mal (ya corregidos aquí; **no los copies mal de allí**):
+La interfaz, la misma que en el ejemplo `18-RepositorioAlumnado` de la UD04:
 
 ```csharp
 public interface IAlumnosRepository
@@ -110,72 +98,53 @@ public interface IAlumnosRepository
     Alumno[] GetAll();                 // compacto, sin nulls
     Alumno? GetById(int id);
     Alumno Save(Alumno alumno);        // devuelve el alumno con el id asignado
-    Alumno? Update(Alumno alumno);
-    Alumno? Delete(int id);            // devuelve el alumno eliminado
+    Alumno? Update(int id, Alumno alumno); // el id manda: si no coincide con alumno.Id → ArgumentException
+    Alumno? Delete(int id);            // devuelve el alumno eliminado (borrado lógico)
     int TotalAlumnos { get; }
 }
 ```
 
-```csharp
-// 1) Umbral de expansión: el PORCENTAJE de uso, no el incremento de tamaño
-var porcentajeUso = TotalAlumnos * 100 / _listado.Length;
-if (porcentajeUso >= Configuracion.PorcentajeExpansion)
-    Array.Resize(ref _listado, _listado.Length + Configuracion.IncrementoTamano);
-```
+> 📝 **Nota — el `id` de `Update`:** el `id` va aparte y manda sobre el que trae el objeto. Si las ids no coinciden, el llamante se ha equivocado (error de programación, no un caso del negocio), así que se lanza `ArgumentException`: el `null` se reserva para «no hay coincidencia» y no se confunde con un bug. Ojo con la versión B: si esa excepción cae dentro de un `try/catch`, hay que **mapearla a un `AlumnoError`** (`IdIncoherente`, código `ID_INCOHERENTE`) — una excepción nunca se escapa de un servicio que devuelve `Result`. El borrado sigue siendo **lógico** (se anula la posición) y `GetAll` lo compacta.
 
-```csharp
-// 2) Delete: guarda el alumno ANTES de anular la posición
-var eliminado = _listado[i];
-_listado[i] = null;          // borrado lógico
-TotalAlumnos--;
-ReducirSiNecesario();
-return eliminado;            // si no, devolverías siempre null
-```
+Dos puntos que conviene tener claros (en el ejemplo de la UD04 **ya están corregidos**; si copias de allí, llévatelos tal cual):
 
-> 📝 **Nota:** En el ejemplo de la UD04 la expansión se comparaba contra `IncrementoTamano` (10) en vez de `PorcentajeExpansion` (80), y `Delete` devolvía la posición ya anulada. Por eso allí el acordeón se disparaba con el primer alumno y **ningún borrado funcionaba**. Los dos fragmentos de arriba ya vienen corregidos.
+- **El umbral de expansión** se calcula con el **porcentaje de uso** (`TotalAlumnos * 100 / longitud del vector`) y se compara contra `PorcentajeExpansion` (80), nunca contra `IncrementoTamano` (10): comparar contra el incremento hacía que el acordeón se disparara con el primer alumno.
+- **`Delete`** guarda el alumno **antes** de anular la posición: si anulas primero, devolverías siempre `null`. Después decrementa el contador, reduce si hace falta y devuelve el alumno guardado.
 
 **Pistas:** reutiliza `ObtenerVectorCompacto`, `RedimensionarSiNecesario` y `ReducirSiNecesario` de tu ejemplo; la regla del acordeón la estudiaste en la UD03 (crear → copiar → reasignar). El repositorio no recibe dependencias por constructor, así que **no** lleva primary constructor.
 
-## Fase 3 — El validador con `Resultado`
+## Fase 3 — El validador con `Result`
 
 **Objetivos:**
 
 - Reutilizar tu **validador de DNI real** de la UD03 (formato con regex + letra de control con `numero % 23`).
 - Añadir las reglas propias de cada tipo de la jerarquía.
-- Pasar de `throw` a **devolver** los errores como datos.
+- Pasar de `throw` a **devolver** los errores como datos tipados.
 
 **Requisitos:**
 
-- `Resultado Validate(Alumno alumno)` sin ningún `throw` por lo esperado.
+- `Errors/AlumnoError.cs` (namespace `AlumnosCrud.Errors`, **nunca** en `Models/`): `public abstract record AlumnoError(string Codigo, string Mensaje)` con un `sealed` anidado por cada regla rota de la tabla de abajo.
+- `Result/Result.cs` (namespace `AlumnosCrud.Result`, **nunca** en `Models/`): `public record Exito;` (marcador vacío, **jamás un string**) y `public union Result(Exito, AlumnoError);`.
+- `Validators/IValidadorAlumnos.cs` con el contrato del validador (`Result Validate(Alumno alumno)`); la implementación se declara **`: IValidadorAlumnos`** y el servicio pide la **interfaz**, nunca la clase concreta.
+- `Result Validate(Alumno alumno)` sin ningún `throw` por lo esperado.
 - Se conservan las reglas y constantes de la UD04: nombre entre 3 y 100 caracteres con su regex, nota entre 0 y 10, y `ValidarDniCompleto` con `out char letraEsperada` (ese `out` ahora **aporta**: el mensaje de error puede decirte qué letra debía llevar).
 - Reglas nuevas por tipo: si es `AlumnoLibre`, `Sede` no puede estar vacía (`SEDE_OBLIGATORIA`) y `FechaExamen` debe ser futura (`FECHA_INVALIDA`); si es `AlumnoOrdinario`, `Centro` no puede estar vacío (`CENTRO_VACIO`).
 - Los códigos, uno por regla, en la tabla de abajo.
 
-Para eso necesitas un tipo que transporte el resultado: la variante simple del punto 9, sin genéricos.
+Para eso necesitas lo que anunciamos en el punto 9: **los errores van en `Errors/` como jerarquía** —`abstract` + `sealed`, cada uno con sus datos, su código y su mensaje— y **el éxito son clases**. Sin genéricos, la unión `Result` se queda con dos casos: `Exito` (marcador vacío) y la raíz del error.
 
-```csharp
-namespace AlumnosCrud.Models;
+| Código | Tipo en `Errors/AlumnoError` | Regla rota | Quién lo devuelve |
+| :--- | :--- | :--- | :--- |
+| `DNI_VACIO` / `DNI_INVALIDO` | `DniVacio` / `DniInvalido` | Formato o letra de control del DNI | Validador |
+| `NOMBRE_VACIO` / `NOMBRE_LONGITUD` / `NOMBRE_CARACTERES` | `NombreVacio` / `NombreLongitud` / `NombreCaracteres` | Reglas del nombre completo | Validador |
+| `NOTA_INVALIDA` | `NotaInvalida` | Nota fuera de 0-10 | Validador |
+| `CENTRO_VACIO` | `CentroVacio` | `AlumnoOrdinario` sin centro | Validador |
+| `SEDE_OBLIGATORIA` / `FECHA_INVALIDA` | `SedeObligatoria` / `FechaInvalida` | `AlumnoLibre` sin sede o con fecha pasada | Validador |
+| `ALUMNO_NO_ENCONTRADO` | `NoEncontrado` | El repositorio devolvió `null` | Servicio (Fase 4/5) |
+| `ALUMNO_DUPLICADO` | `DniDuplicado` | Ya existe un alumno con ese DNI | Servicio (Fase 4/5) |
+| `ID_INCOHERENTE` | `IdIncoherente` | `Update` con un `id` que no coincide con el del alumno (la `ArgumentException` del repositorio, traducida) | Servicio (Fase 5) |
 
-// El éxito puede llevar el alumno (las lecturas lo necesitan); sin genéricos
-// no hay dónde meterlo mejor: en la UD06 será Resultado<Alumno>
-public record class Exito(string Mensaje, Alumno? Alumno = null);
-public record class Error(string Codigo, string Mensaje);
-
-// Un Resultado ES un Exito O un Error, nunca otra cosa
-public union Resultado(Exito, Error);
-```
-
-| Código | Regla rota | Quién lo devuelve |
-| :--- | :--- | :--- |
-| `DNI_VACIO` / `DNI_INVALIDO` | Formato o letra de control del DNI | Validador |
-| `NOMBRE_VACIO` / `NOMBRE_LONGITUD` / `NOMBRE_CARACTERES` | Reglas del nombre completo | Validador |
-| `NOTA_INVALIDA` | Nota fuera de 0-10 | Validador |
-| `CENTRO_VACIO` | `AlumnoOrdinario` sin centro | Validador |
-| `SEDE_OBLIGATORIA` / `FECHA_INVALIDA` | `AlumnoLibre` sin sede o con fecha pasada | Validador |
-| `ALUMNO_NO_ENCONTRADO` | El repositorio devolvió `null` | Servicio (Fase 4/5) |
-| `ALUMNO_DUPLICADO` | Ya existe un alumno con ese DNI | Servicio (Fase 4/5) |
-
-> 💡 **Consejo:** Memoriza el catálogo: son el vocabulario de errores de tu dominio. Si mañana añades una regla («el DNI no se repite»), el código nuevo se declara **aquí**, en el validador, que es quien conoce las reglas.
+> 💡 **Consejo:** Memoriza el catálogo: son el vocabulario de errores de tu dominio. Si mañana añades una regla («el DNI no se repite»), el tipo nuevo se declara **en `Errors/`**, en la jerarquía, que es quien conoce las reglas.
 
 ## Fase 4 — Versión A: excepciones
 
@@ -186,81 +155,54 @@ public union Resultado(Exito, Error);
 
 **Requisitos:**
 
-- `AlumnosService(IAlumnosRepository repository, AlumnoValidator validador)` con **primary constructor**.
+- `AlumnosService(IAlumnosRepository repository, IValidadorAlumnos validador)` con **primary constructor**, declarada **`: IAlumnosService`**: la interfaz `Services/IAlumnosService.cs` es la que consume el controlador (DIP), nunca la clase concreta.
 - Operaciones: `GetAlumnos`, `GetAlumnoById`, `GetAlumnoByDni`, `SaveAlumno`, `UpdateAlumno`, `DeleteAlumno`.
 - Excepciones personalizadas: `AlumnoNoEncontradoException`, `ValidacionException` (lleva el `Codigo`) y `DniDuplicadoException`.
-- El validador ya **no lanza**: el servicio **traduce** su `Error` a `ValidacionException`; el `null` del repositorio se convierte en `AlumnoNoEncontradoException`.
+- El validador ya **no lanza**: el servicio **traduce** su `AlumnoError` a `ValidacionException`; el `null` del repositorio se convierte en `AlumnoNoEncontradoException`.
 - El menú distingue cada excepción con su propio `catch`, reutilizando `OpcionMenu`, `LeerCadenaValidada`, `LeerNotaValida` y `PedirConfirmacion` de tu ejemplo.
 
-La traducción es literalmente una línea — es el puente entre los dos mundos:
-
-```csharp
-if (validador.Validate(alumno) is Error error)
-    throw new ValidacionException(error.Codigo, error.Mensaje);
-```
+La traducción es literalmente una línea — es el puente entre los dos mundos: si el validador devuelve un `AlumnoError`, el servicio **lanza** `ValidacionException` con su `Codigo` y su `Mensaje`.
 
 ## Fase 5 — Versión B: `Result`
 
 **Objetivos:**
 
-- Reescribir **el mismo** servicio para que devuelva `Resultado`.
-- Traducir cada `null` del repositorio en un `Error` con código.
+- Reescribir **el mismo** servicio para que devuelva `ResultAlumno` / `Result`.
+- Traducir cada `null` del repositorio en un `AlumnoError` concreto.
+- **Mapear las excepciones** que pueda lanzar el repositorio a errores de la jerarquía (`AlumnoError`): una excepción nunca se escapa de un servicio que devuelve `Result`.
 - Consumir resultados **y** jerarquía con dos `switch` exhaustivos, sin `default`.
 
 **Requisitos:**
 
-- Copia del proyecto a `AlumnosCrudResult` y registro en el `.slnx` (los dos conviven en la solución).
-- Todas las operaciones que pueden fallar devuelven `Resultado`; **el listado no falla**: `GetAlumnos()` sigue devolviendo `Alumno[]`, porque una lista vacía no es un error.
-- `null` → `Error("ALUMNO_NO_ENCONTRADO", …)`; DNI repetido → `Error("ALUMNO_DUPLICADO", …)`; el `Error` del validador se propaga tal cual.
-- El consumidor usa `switch` **sin brazo `default`**: uno sobre `Resultado` para pintar el resultado y otro sobre `Alumno` para pintar los datos de cada tipo.
+- Copia del proyecto a `AlumnosCrudResult` y registro en el `.slnx` (los dos conviven en la solución). `IAlumnosService` se mantiene: es el contrato que consumen los dos controladores.
+- Añadir en `Result/Result.cs` las dos uniones: `public union Result(Exito, AlumnoError);` para lo que no tiene dato y `public union ResultAlumno(Alumno, AlumnoError);` para las lecturas y escrituras — **el éxito es la clase `Alumno`**, nunca un string.
+- Todas las operaciones que pueden fallar devuelven `ResultAlumno`; **el listado no falla**: `GetAlumnos()` sigue devolviendo `Alumno[]`, porque una lista vacía no es un error. El validador devuelve `Result`.
+- `null` → `new AlumnoError.NoEncontrado(id)`; DNI repetido → `new AlumnoError.DniDuplicado(dni)`; el `AlumnoError` del validador se propaga tal cual.
+- `Update` envuelve el repositorio en `try/catch (ArgumentException)` y lo devuelve como `new AlumnoError.IdIncoherente(id)`: **el `catch` traduce, no imprime ni relanza**.
+- El consumidor usa `switch` **sin brazo `default`**: uno sobre `ResultAlumno` para pintar el resultado y otro sobre `Alumno` para pintar los datos de cada tipo.
 - Nada de genéricos propios.
 
-```csharp
-public class AlumnosService(IAlumnosRepository repository, AlumnoValidator validador)
-{
-    public Resultado GetAlumnoById(int id)
-    {
-        var alumno = repository.GetById(id);
-        if (alumno is null)
-            return new Error("ALUMNO_NO_ENCONTRADO", $"No existe ningún alumno con ID {id}.");
+El guion de cada operación es el mismo que en la versión A (**validar → consultar → operar → devolver**, con `early return`), solo que en vez de lanzar se **devuelve**: si el repositorio devuelve `null` → `new AlumnoError.NoEncontrado(id)`; si el DNI ya existe → `new AlumnoError.DniDuplicado(dni)`; si el validador devuelve un `AlumnoError`, se devuelve tal cual (conversión implícita a `ResultAlumno`). `GetAlumnoById` termina devolviendo el propio `Alumno`.
 
-        return new Exito("Alumno encontrado.", alumno);
-    }
+En `UpdateAlumno`, el `try/catch` envuelve la llamada al repositorio: si este lanza `ArgumentException` (el `id` no coincide con el del alumno), el `catch` **devuelve** `new AlumnoError.IdIncoherente(id)` — traduce, no imprime ni relanza. Esa es la única excepción que puede saltar dentro del servicio, y no se escapa nunca.
 
-    // … SaveAlumno, UpdateAlumno y DeleteAlumno con el mismo guion:
-    // validar → consultar → operar → devolver, con early returns
-}
-```
+Para consumir, dos `switch` **sin brazo `default`**, uno detrás de otro:
 
-```csharp
-// Consumidor: exhaustividad sobre el resultado… y sobre la jerarquía
-string texto = resultado switch
-{
-    Exito { Alumno: { } alumno } => FormatearAlumno(alumno),
-    Exito exito => exito.Mensaje,
-    Error error => $"❌ [{error.Codigo}] {error.Mensaje}",
-    // Sin default: si mañana añades un caso, CS8509
-};
+- **Sobre `ResultAlumno`**: un brazo para `Alumno` (pinta la ficha) y **un solo brazo** para `AlumnoError` (pinta el código entre corchetes y el mensaje). Si necesitas reaccionar distinto según el error, abres la jerarquía: `case AlumnoError.NoEncontrado no:` y compañía.
+- **Sobre `Alumno`**: un brazo por cada tipo de la jerarquía — `AlumnoLibre` (sede y fecha de examen) y `AlumnoOrdinario` (centro y curso).
 
-// Y para pintar al alumno, otro switch sin default sobre la jerarquía
-string datos = alumno switch
-{
-    AlumnoLibre libre => $"Libre · {libre.Sede} · examen {libre.FechaExamen:dd/MM/yyyy}",
-    AlumnoOrdinario ord => $"Ordinario · {ord.Centro} · {ord.Curso}",
-    // Sin default: faltan tipos y el compilador se queja
-};
-```
+Si mañana añades un **caso** a la unión, el compilador se queja (CS8509) en los dos; si añades un **error** a la jerarquía, los `switch` con brazo raíz siguen compilando.
 
 | Aspecto | Versión A (excepciones) | Versión B (`Result`) |
 | :--- | :--- | :--- |
-| **Firma de `GetAlumnoById`** | `Alumno GetAlumnoById(int id)` | `Resultado GetAlumnoById(int id)` |
-| **«No existe»** | `throw new AlumnoNoEncontradoException(…)` | `return new Error("ALUMNO_NO_ENCONTRADO", …)` |
+| **Firma de `GetAlumnoById`** | `Alumno GetAlumnoById(int id)` | `ResultAlumno GetAlumnoById(int id)` |
+| **«No existe»** | `throw new AlumnoNoEncontradoException(…)` | `return new AlumnoError.NoEncontrado(id)` |
 | **Datos inválidos** | `throw new ValidacionException(codigo, …)` | `return error` (tal cual el validador) |
 | **Compilador** | No obliga a capturar nada | Obliga a tratar todos los casos (CS8509) |
-| **Cada llamante** | Repite `try/catch` por cada tipo | Recibe un dato y lo trata con un `switch` |
+| **Cada llamante** | Repite `try/catch` por cada tipo | Recibe un dato tipado y lo trata con un `switch` |
 | **¿Qué modela?** | Lo excepcional | Desenlaces que el dominio contempla |
 
-> 📝 **Nota — el precio de no tener genéricos:** `Exito` lleva un campo opcional `Alumno` porque, sin `Result<T>`, no hay dónde meter el dato de las lecturas. Es un `Resultado<Alumno>` hecho a mano; en la UD06 lo haremos bien.
+> 📝 **Nota — el precio de no tener genéricos:** sin `Result<T>` necesitamos **dos uniones** (`Result` y `ResultAlumno`) para las dos formas de éxito. En la UD06 lo unificaremos en un solo tipo genérico; de momento, esto es el ROP camuflado a mano.
 
 
 
@@ -268,8 +210,8 @@ string datos = alumno switch
 
 Ninguna de estas ampliaciones toca el diseño de las fases anteriores: eso es justo lo que aporta la arquitectura por capas.
 
-- **Cerrar la jerarquía de verdad:** cambia `abstract` por **`closed`** (C# 15) en `Alumno` y comprueba que sigue sin instanciarse y que el `switch` sigue exigiendo los dos casos.
-- **Serilog:** trazas en repositorio y servicio, y loguea cada `Error.Codigo` como hace tu ejemplo de la UD04.
+- **Añadir un tercer tipo de alumno** (p. ej. `AlumnoErasmus`) y comprobar cómo **CS8509** obliga a actualizar todos los `switch` de la unión y de la jerarquía antes de que compile.
+- **Serilog:** trazas en repositorio y servicio, y loguea cada `AlumnoError.Codigo` como hace tu ejemplo de la UD04.
 - **Informe completo:** `GenerarInforme` con `Configuracion.NotaAprobado`, los porcentajes, la **ordenación por burbuja** (DNI ascendente, nota descendente) y el desglose ordinarios / libres.
 - **NIE y pasaporte:** amplía `ValidarDniCompleto` para aceptar también NIE (`X7234567L`) y pasaporte, como viste en la UD03.
 - **Acordeón a medida:** haz configurables `PorcentajeExpansion` y `PorcentajeReduccion` y comprueba en qué momento crece y encoge el vector.
@@ -278,13 +220,14 @@ Ninguna de estas ampliaciones toca el diseño de las fases anteriores: eso es ju
 
 | Criterio | Qué se espera |
 | :--- | :--- |
-| **Modelo** | `Alumno` abstracto con `Id init` y `required`; `AlumnoOrdinario` y `AlumnoLibre` `sealed` con sus campos; factory con mezcla de tipos |
+| **Modelo** | `Alumno` **`closed`** con `Id init` y `required`; `AlumnoOrdinario` y `AlumnoLibre` `sealed` con sus campos; factory con mezcla de tipos |
 | **Jerarquía en el uso** | Menú que pregunta el tipo; listado e impresión con `switch` sin `default` (CS8509 si falta un tipo) |
-| **Contrato** | `IAlumnosRepository` con las seis operaciones; `GetById`, `Update` y `Delete` devuelven `Alumno?` |
+| **Contrato** | `IAlumnosRepository` con las seis operaciones; `GetById`, `Update` y `Delete` devuelven `Alumno?`; `Update` con id aparte (`ArgumentException` si no coincide) |
+| **DIP** | `IAlumnosService` en el controlador, `IAlumnosRepository` e `IValidadorAlumnos` en el servicio; las clases concretas se crean solo en el `Program` y se inyectan como interfaz |
 | **Repositorio** | `Alumno?[]` con acordeón: expansión al 80 %, reducción al 50 % con compactación, borrado lógico, `GetAll` compacto, ids con `with` |
-| **Validador** | `Resultado Validate(Alumno)` sin `throw`; reutiliza el DNI con letra de control; cubre `CENTRO_VACIO`, `SEDE_OBLIGATORIA` y `FECHA_INVALIDA` |
+| **Validador** | `Errors/AlumnoError` (jerarquía `abstract` + `sealed`) y `Result Validate(Alumno)` sin `throw`; reutiliza el DNI con letra de control; cubre `CENTRO_VACIO`, `SEDE_OBLIGATORIA` y `FECHA_INVALIDA` |
 | **Versión A** | Excepciones personalizadas, servicio con primary constructor y menú con `try/catch` por tipo |
-| **Versión B** | El mismo servicio devuelve `Resultado`; cada `null` se traduce en `Error` con código; consumidor con `switch` sin `default` |
+| **Versión B** | El mismo servicio devuelve `ResultAlumno`; cada `null` se traduce en un `AlumnoError` concreto; el éxito es la clase `Alumno`; consumidor con `switch` sin `default` |
 | **Estilo** | C# 15 (`net11.0`, `LangVersion` 15), `Nullable` estricto, XMLDoc, primary constructors con DI, **sin genéricos propios** |
 
 > ⚠️ **Advertencia:** Penalizan especialmente tres cosas: usar `!` para callar al compilador en lugar de manejar el `null`, meter un `default:` en cualquier `switch` para «cubrir» el caso que falta, y que el servicio devuelva `null` o lance excepciones por errores que el dominio contempla.
@@ -292,9 +235,9 @@ Ninguna de estas ampliaciones toca el diseño de las fases anteriores: eso es ju
 ## Buenas prácticas
 
 - [ ] Empezar por el papel: jerarquía, flujos y catálogo de códigos de error antes que el IDE
-- [ ] Pedir siempre la interfaz (`IAlumnosRepository`) en el constructor (DIP), nunca la clase concreta
+- [ ] Pedir siempre la interfaz en el constructor (DIP): `IAlumnosRepository` e `IValidadorAlumnos` en el servicio, `IAlumnosService` en el controlador — nunca la clase concreta
 - [ ] Trabajar con el **tipo Mayor** (`Alumno`) y abrir la jerarquía solo cuando haga falta (con `switch`, no con `if` sueltos)
-- [ ] Convertir cada `null` del repositorio en un `Error` con código **en la capa que lo detecta**
+- [ ] Convertir cada `null` del repositorio en un error de la jerarquía `Errors/` **en la capa que lo detecta**
 - [ ] Reutilizar lo que ya sabes: acordeón de la UD03, validador de DNI de la UD03, menús de la UD04
 - [ ] Escribir los `switch` sin brazo `default` para conservar la exhaustividad (CS8509)
 - [ ] Reservar las excepciones para lo que el llamante **no puede manejar razonablemente**
