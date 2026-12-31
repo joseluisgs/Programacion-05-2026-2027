@@ -21,7 +21,7 @@
   - [13. Tipos union en una app de mensajes](#13-tipos-union-en-una-app-de-mensajes)
   - [14. Jerarquía cerrada con `closed` (C# 15)](#14-jerarquía-cerrada-con-closed-c-15)
   - [15. La misma operación con excepciones y con `Result`](#15-la-misma-operación-con-excepciones-y-con-result)
-  - [16. Unión de dominio granular frente a `Resultado` simple](#16-unión-de-dominio-granular-frente-a-resultado-simple)
+  - [16. Unión de dominio granular frente a jerarquía de errores](#16-unión-de-dominio-granular-frente-a-jerarquía-de-errores)
   - [17. CRUD completo: repositorio, validador y servicio](#17-crud-completo-repositorio-validador-y-servicio)
   - [18. Paso de parámetros: `ref`, `out` e `in`](#18-paso-de-parámetros-ref-out-e-in)
   - [19. Un `.csproj` de calidad](#19-un-csproj-de-calidad)
@@ -177,12 +177,12 @@ C# soporta la Jerarquía Sellada para definir un conjunto cerrado de tipos deriv
 Modele los posibles resultados de una operación de API utilizando una Jerarquía Sellada, aprovechando los `record` para definir los estados de datos inmutables.
 
 **Implementación Requerida:**
-1.  Defina una clase base abstracta (`ResultadoOperacion`).
+1.  Defina una clase base abstracta (`ResultOperacion`).
 2.  Defina las siguientes clases derivadas utilizando el tipo `record` y marcándolas como `sealed`:
     *   `Exito` (contiene el resultado o datos).
     *   `Error` (contiene un mensaje de error y un código de estado).
     *   `NoEncontrado`.
-3.  Implemente una función que devuelva un `ResultadoOperacion` genérico.
+3.  Implemente una función que devuelva un `ResultOperacion`.
 4.  Utilice una expresión `switch` con *pattern matching* para consumir el resultado de la operación.
 
 **Análisis:**
@@ -232,17 +232,18 @@ Implementa la misma operación de negocio dos veces: una con excepciones y otra 
 **Análisis:**
 Compara las firmas resultantes, el trabajo de cada llamante y lo que descubre el compilador en cada versión. Aplica la regla: «excepción = excepcional; `Result` = negocio».
 
-### 16. Unión de dominio granular frente a `Resultado` simple
+### 16. Unión de dominio granular frente a jerarquía de errores
 
 **Tarea:**
 Compara las dos formas de modelar resultados que vimos en los puntos 9 y 10.
 
 **Implementación requerida:**
-1.  Reutiliza la unión granular del ejercicio anterior y escríbela también en su versión simple: `public record class Exito(string Mensaje);`, `public record class Error(string Codigo, string Mensaje);` y `public union Resultado(Exito, Error);`.
-2.  Propaga el resultado de un validador a un servicio y de ahí a un controlador en las DOS variantes.
+1.  Reutiliza la unión granular del ejercicio anterior y escríbela también: si es `public union ResultRetiro(RetiroRealizado, SinSaldo, CantidadInvalida);`, los tres son casos planos de la unión.
+2.  Reescribe los errores agrupándolos en **una jerarquía** en su carpeta `Errors/`: `public abstract record RetiroError(string Codigo, string Mensaje)` con `SinSaldo` y `CantidadInvalida` como `sealed` anidados, y deja la unión solo con el caso de éxito y la raíz del error (`public union ResultRetiro(RetiroRealizado, RetiroError);`), con un `record Exito;` vacío donde no haya dato que transportar.
+3.  Propaga el resultado de un validador a un servicio y de ahí a un controlador en las DOS variantes.
 
 **Análisis:**
-Explica en qué caso compensa la unión granular (una sola capa que necesita los datos) y en qué caso la variante simple (el resultado viaja por varias capas). Menciona qué cambiaría con `Result<T>` en la unidad siguiente.
+Explica qué gana cada versión: la unión plana documenta el dominio de una capa, pero la jerarquía **reutiliza el error en todas las capas** y permite un solo brazo en el `switch` (y abrirlo con `case RetiroError.SinSaldo s` cuando necesites los datos). Recuerda que, sin genéricos, cada forma de éxito necesita su unión; en la unidad siguiente, `Result<T>` lo unifica todo.
 
 ### 17. CRUD completo: repositorio, validador y servicio
 
@@ -251,8 +252,8 @@ Monta la cadena completa de una entidad (alumnos, libros, productos…), igual q
 
 **Implementación requerida:**
 1.  Interfaz de repositorio con las operaciones CRUD, donde `Obtener` devuelve `Entidad?` (`null` si no existe), más una implementación en memoria.
-2.  Validador que devuelve `Resultado` con códigos de error del dominio.
-3.  Servicio con **primary constructor** que combine repositorio y validador, traduzca cada `null` en un `Error` con código y devuelva siempre `Resultado`.
+2.  Validador que devuelve `Result` con códigos de error del dominio.
+3.  Servicio con **primary constructor** que combine repositorio y validador, traduzca cada `null` en un `Error` con código y devuelva siempre `Result`.
 4.  Consumidor con `switch` exhaustivo sin `default`.
 
 **Análisis:**

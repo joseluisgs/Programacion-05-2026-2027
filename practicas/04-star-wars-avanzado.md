@@ -140,12 +140,12 @@ public record class Fallo(string Motivo);          // p. ej. "Sin droide en la p
 public record class Esquiva(int Velocidad);         // el SW421 ha esquivado
 public record class Escudo(int DanioAbsorbido);     // el SW447 ha absorbido parte
 
-public union ResultadoAtaque(Impacto, Fallo, Esquiva, Escudo);
+public union ResultAtaque(Impacto, Fallo, Esquiva, Escudo);
 ```
 
 **Requisitos:**
 
-  * El método de disparo devuelve `ResultadoAtaque` en lugar de devolver `void` o un `bool`.
+  * El método de disparo devuelve `ResultAtaque` en lugar de devolver `void` o un `bool`.
   * Un único `switch` exhaustivo (sin `default`) aplica el efecto de cada caso: `Impacto` descuenta energía (y si es crítico, lo registra), `Fallo` solo incrementa `DisparosRealizados`, `Esquiva` no produce daño y `Escudo` reduce el daño en la cantidad absorbida.
   * Los contadores (`Aciertos`, `DroidesDestruidos`…) se actualizan **dentro de cada brazo**, no repartidos por el código.
 
@@ -157,9 +157,9 @@ Añade un quinto tipo de droide con un mecanismo de defensa nuevo. Esta variante
 
   * **`SW808` («El Parásito»):** 10% de aparición (reparte el porcentaje que sobre de los otros cuatro) y 50 puntos de energía máxima.
   * **Mecanismo de defensa — Absorción:** cuando recibe un impacto, con un 25% de probabilidad **convierte el daño en energía**: se cura la mitad del daño recibido y el resto no le afecta. Si no procede la absorción, recibe el daño normal.
-  * Debe consumirse, como los demás, a través de `ResultadoAtaque`: el brazo `Escudo` o un caso propio decidirá si absorbe o no.
+  * Debe consumirse, como los demás, a través de `ResultAtaque`: el brazo `Escudo` o un caso propio decidirá si absorbe o no.
 
-> 📝 **Nota:** Las tres variantes usan tipos union de C\# 15, pero sin genéricos: `ResultadoAtaque` es una unión concreta. En la unidad siguiente verás `Result<T>`, que permitirá reutilizar el mismo resultado para cualquier dominio.
+> 📝 **Nota:** Las tres variantes usan tipos union de C\# 15, pero sin genéricos: `ResultAtaque` es una unión concreta. En la unidad siguiente verás `Result<T>`, que permitirá reutilizar el mismo resultado para cualquier dominio.
 
 -----
 

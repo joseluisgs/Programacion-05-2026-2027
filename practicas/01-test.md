@@ -311,13 +311,13 @@
     c) La base de datos está caída al guardar la transferencia.
     d) El IBAN no empieza por las letras `ES`.
 
-48. **Un método `void Transferir(...)` que lanza excepciones frente a otro con firma `ResultadoTransferencia Transferir(...)`. ¿Qué gana la segunda versión?**
+48. **Un método `void Transferir(...)` que lanza excepciones frente a otro con firma `ResultTransferencia Transferir(...)`. ¿Qué gana la segunda versión?**
     a) Se ejecuta más rápido, porque construir excepciones es caro para el llamante.
     b) La firma cuenta todos los desenlaces posibles y el compilador obliga a tratarlos con un `switch` sin `default`.
     c) Elimina la necesidad de comprobar nada en tiempo de ejecución.
     d) Que el método ya no puede fallar nunca.
 
-49. **Declarar `public union ResultadoTransferencia(TransferenciaRealizada, SinSaldo, CuentaInexistente);` significa que:**
+49. **Declarar `public union ResultTransferencia(TransferenciaRealizada, SinSaldo, CuentaInexistente);` significa que:**
     a) Cada desenlace del dominio es un caso de la unión con sus datos, y añadir un caso nuevo obliga a actualizar todos los `switch` que lo traten.
     b) La unión sustituye a la herencia en cualquier dominio.
     c) Los errores se lanzan como excepciones de forma implícita.
