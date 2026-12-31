@@ -136,14 +136,14 @@ var arr = new int[] { 1, 2, 3 };
 ModificarDatos(arr);
 Console.WriteLine(arr[0]); // Imprime 99 (cambio mueble sí se ve)
 Console.WriteLine(arr.Length); // Imprime 3 (cambio casa no se ve)
-int val = 10;
-ModificarVariables(val);
-Console.WriteLine(val); // Imprime 10 (no se ve el cambio)
+int numero = 10;
+ModificarVariables(numero);
+Console.WriteLine(numero); // Imprime 10 (no se ve el cambio)
 
 ReasignarArray(ref arr);
 Console.WriteLine(arr.Length); // Imprime 2 (cambio casa sí se ve)
-ModificarVariablesRef(ref val);
-Console.WriteLine(val); // Imprime 50 (cambio sí se ve)
+ModificarVariablesRef(ref numero);
+Console.WriteLine(numero); // Imprime 50 (cambio sí se ve)
 ```
 
 ### El modificador `out` (salida pura)
