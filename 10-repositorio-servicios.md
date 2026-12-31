@@ -165,14 +165,16 @@ La pieza final es el ensamblaje: en un solo sitio decidimos qué implementación
 ```csharp
 // Entorno de producción:
 ICuentasRepository repositoryProduccion = new CuentasRepositorySql();
-var controllerProd = new CuentasController(repoProduccion);
+var controllerProd = new CuentasController(repositoryProduccion);
 
 // Entorno de pruebas en memoria:
 ICuentasRepository repositoryTest = new CuentasRepositoryMemoria();
-var controllerTest = new CuentasController(repoTest);
+var controllerTest = new CuentasController(repositoryTest);
 ```
 
 📌 **Ejemplo real:** Cualquier API bancaria real (Santander, BBVA, Revolut) guarda sus cuentas en SQL, pero sus pruebas no tocan esa base de datos: prueban la lógica con una implementación en memoria. La interfaz es lo que permite ese doble uso sin reescribir una línea de negocio.
+
+> 💡 **Punto clave — el porqué de la interfaz, en una frase:** el servicio no sabe si le has inyectado memoria o SQL: solo sabe que cumple `ICuentasRepository`, y mientras lo cumpla, **su lógica es correcta**. Por eso el constructor pide la interfaz (DIP del punto 8) y por eso el código queda **testeable**: más adelante podrás inyectar en el constructor un **doble de prueba** —un repositorio falso que devuelve lo que tú quieras— y comprobar el servicio **sin montar una base de datos**, que es exactamente lo que hace la industria. No es burocracia: es lo que convierte una clase en algo que se puede verificar por separado. (Los tests en sí llegan más adelante; aquí solo nos importa el *porqué*.)
 
 > 📝 **Nota:** Las carpetas siguen la estructura estándar de los proyectos: el contrato y las implementaciones en `Repositories/`, la lógica de negocio en `Services/` (llega en el 10.4) y las validaciones en `Validators/`. Los modelos (`Cuenta`, `TipoCuenta`) viven en `Models/`, los errores de negocio en `Errors/` y las uniones `Result` en `Result/`.
 

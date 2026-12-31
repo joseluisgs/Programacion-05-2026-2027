@@ -440,6 +440,14 @@ var gestor2 = new GestorNotificaciones(smsService);
 > 📝 **Nota:** ¿Por qué usar `INotificable` en lugar de `EmailNotificacion` directamente?
 > **Respuesta:** Para poder cambiar la implementación (SMS, Push, Slack) sin modificar el código que usa el notificador. Esto es el **Principio de Inversión de Dependencia (DIP)** de SOLID.
 
+> 💡 **Punto clave — la cadena completa del porqué:** conviene tenerla clara de una vez, porque es el hilo que une este punto con el 8 (SOLID) y con el 10 (repositorio y servicios):
+>
+> 1. **La interfaz es el contrato de comportamiento**: declara *qué* se puede hacer, no *cómo*. Si una clase «firma» el contrato, el compilador la obliga a implementar **todos** sus métodos: ya ahí tienes una primera garantía de que el objeto se comportará como se promete.
+> 2. **El constructor recibe la interfaz**, nunca la clase concreta (`GestorNotificaciones(INotificable notificador)`). Quien construye la clase decide qué comportamiento real se le inyecta; la clase solo sabe que ese objeto cumple el contrato.
+> 3. **Se comprueba el contrato, no la implementación**: mientras el objeto inyectado cumpla `INotificable`, el programa funciona igual con SMS, con correo o con una implementación falsa. Cambiar de implementación no toca una línea del que consume.
+> 4. **Eso es diseño SOLID (DIP) y código limpio**: el módulo de alto nivel depende de abstracciones, las dependencias se ven en la firma del constructor y no hay `new` escondidos por dentro.
+> 5. **Y en el futuro te facilita los tests**: podrás inyectar en el constructor un **doble de prueba** (por ejemplo, un repositorio falso que devuelve lo que tú quieras) y comprobar toda la lógica sin montar una base de datos. Los tests como tales llegan más adelante; aquí solo importa el *porqué*.
+
 **Buenas prácticas:**
 
 - [ ] Nombrar las interfaces con nombres descriptivos y pequeños (`IPaginable`, `IOrdenable`, `IBuscable`)
