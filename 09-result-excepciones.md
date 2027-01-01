@@ -21,7 +21,7 @@ En este punto aplicaremos los **tipos union** del punto 6 a un problema real de 
 - Distinguir un error de negocio esperado de un fallo excepcional
 - Implementar una transferencia bancaria con excepciones personalizadas y analizar sus problemas
 - Modelar los desenlaces de un dominio como datos con una unión de C# 15
-- Agrupar los errores de negocio en una jerarquía `abstract` + `sealed` dentro de la carpeta `Errors/`
+- Agrupar los errores de negocio en una jerarquía `closed` + `sealed` dentro de la carpeta `Errors/`
 - Escribir servicios que devuelven `Result` y `switch` exhaustivos sin `default`
 - Elegir entre excepción y `Result` según la regla «excepcional frente a esperado»
 
@@ -321,11 +321,11 @@ La regla del profesor, en un bloque para el examen:
 
 En 9.4 modelamos los tres desenlaces como casos **planos** de la unión. Funciona… hasta que el dominio crece: DAWBank ya tiene media docena de errores y cada operación nueva añade más. Si seguimos listando errores en la unión, el tipo se convierte en un desplegable infinito y cada servicio repite los mismos casos una y otra vez.
 
-La solución ya la conoces: **una jerarquía**. Los errores se van a su propia carpeta `Errors/`, con una clase abstracta como raíz y cada error concreto como `sealed` anidado — el mismo esquema de las jerarquías `closed` del punto 2, aplicado a los fallos:
+La solución ya la conoces: **una jerarquía**. Los errores se van a su propia carpeta `Errors/`, con una clase **`closed`** como raíz y cada error concreto como `sealed` anidado — el mismo esquema de las jerarquías del punto 2, aplicado a los fallos:
 
 ```csharp
 // Errors/CuentaError.cs → namespace DAWBank.Errors
-public abstract record CuentaError(string Codigo, string Mensaje)
+public closed record CuentaError(string Codigo, string Mensaje)
 {
     public sealed record CuentaInexistente(string Iban)
         : CuentaError("CUENTA_NO_ENCONTRADA", $"La cuenta {Iban} no existe.");
@@ -338,6 +338,16 @@ public abstract record CuentaError(string Codigo, string Mensaje)
 
 Cada error concreto lleva **tres cosas**: sus **datos** (el IBAN, los dos importes), su **código** para el programa y su **mensaje** para el usuario. El tipo ya es el código: `CuentaError.SinSaldo` no se confunde con `CuentaError.CuentaInexistente` ni de lejos.
 
+> 💡 **Consejo — ¿por qué `closed` y no `abstract` en la raíz?:** las dos cosas impiden instanciar la raíz, pero **no hacen lo mismo con el `switch`**. Está comprobado compilando:
+>
+> | Raíz | `switch` sin `_` ni `default` | Qué te dice el compilador |
+> | :--- | :--- | :--- |
+> | **`closed`** + todas las hojas mapeadas | ✅ compila (0 avisos) | nada: el conjunto está cerrado y lo tienes cubierto |
+> | **`closed`** + una hoja nueva sin mapear | ❌ **CS8509** | **«el patrón `SinSaldo` no está incluido»**: te nombra exactamente el error que falta |
+> | **`abstract`** + todas las hojas mapeadas | ❌ **CS8509** | «el patrón `_` no está incluido»: el compilador no puede garantizar el conjunto (cualquier ensamblado podría añadir una subclase) y te pide un cajón |
+>
+> De ahí sale el atajo clásico: poner `_ => 500` para que compile… y **tragarse los errores nuevos**, que caen en ese cajón de basura sin que nadie se entere. Con `closed` no hace falta: el compilador **te dice qué hoja falta** y la mapeas donde toca. Y ojo, `closed` es **implícitamente abstracta** (no se instancia), así que no pierdes nada respecto a `abstract`; la única diferencia es que **solo tu ensamblado puede ampliar el catálogo**, que es justo lo que queremos en un catálogo de errores de dominio.
+
 Y la unión deja de listar errores: se queda con **los casos de éxito y la raíz del error**.
 
 ```csharp
@@ -347,7 +357,7 @@ public union ResultTransferencia(TransferenciaRealizada, CuentaError);
 
 Fíjate en las tres piezas de este diseño:
 
-- **El éxito son clases, nunca strings.** `TransferenciaRealizada(decimal SaldoNuevo)` lleva el dato del desenlace correcto. Si la operación no tiene nada que transportar, usas un `record Exito` **vacío** como caso de éxito.
+- **El éxito son clases, nunca strings.** `TransferenciaRealizada(decimal SaldoNuevo)` lleva el dato del desenlace correcto. Si la operación no tiene nada que transportar, usas un `record Exito` **vacío** como caso de éxito — o directamente el `bool`, que es lo que viene a continuación.
 - **El fracaso es la jerarquía.** Un solo caso en la unión para todos los errores posibles.
 - **Un solo brazo** en el consumidor para todos los errores, y un brazo por cada caso de éxito:
 
@@ -359,6 +369,30 @@ string mensaje = resultado switch
     // Sin default: si mañana añades un caso a la unión, CS8509
 };
 ```
+
+> 📝 **Nota — operaciones sin valor: el `bool`.** Cuando la operación no tiene nada que transportar —un `Borrar`, un `Transferir`, un `Guardar`…—, no hace falta declarar ni un `record Exito` ni ningún tipo nuevo: puedes usar **el propio `bool` como caso de éxito**. El éxito es `true`, el error siempre va por **su** canal, y **cero tipos nuevos**:
+
+```csharp
+// Una unión que lleva bool en vez de Exito: cero tipos nuevos
+public union Result(bool, AlumnoError);
+
+static string Borrar(Alumno? alumno)
+{
+    if (alumno is null)
+        return Formato(new AlumnoError.NoEncontrado(0));   // el error, por su canal
+
+    Result r = true;                                       // éxito: conversión implícita
+    return Formato(r);
+}
+
+static string Formato(Result r) => r switch
+{
+    bool ok => ok ? "Borrado" : "No existía: nada que borrar",   // false NO es un error
+    AlumnoError e => $"[{e.Codigo}] {e.Mensaje}",                // UN brazo para la jerarquía
+};
+```
+
+> ⚠️ **Advertencia — `false` no es un error:** el éxito es `true` y el error **siempre** se devuelve como error (`return new AlumnoError.NoEncontrado(id);`). Un `return false;` **no significa fallo**: significa «operación completada, resultado negativo» (p. ej. «no existía nada que borrar»). Si confundes los dos canales, el `switch` exhaustivo **no te protege**: el error no está donde lo buscas.
 
 Y cuando necesites reaccionar **distinto según el error** —por ejemplo, para loguear—, abres la jerarquía en un `switch` de sentencias y el compilador sigue vigilando los `sealed`:
 
@@ -379,7 +413,7 @@ switch (resultado)
 
 > 📝 **Nota — esto es un ROP camuflado:** acabamos de montar a mano lo que las librerías de programación funcional llaman *Railway Oriented Programming*: una vía de éxito y una de error que nunca se cruzan. En la UD06 verás cómo `Result<T>` elimina la repetición de uniones con genéricos, y más adelante encontrarás librerías como CSharpFunctionalExtensions que te dan `Result<T, E>` hecho; el motivo de hacerlo **aquí a mano** es que entiendas qué hay dentro antes de usarlas.
 
-> 💡 **Consejo:** Para el examen, el esquema completo es: **`Exceptions/`** para lo excepcional (infraestructura, bugs), **`Errors/`** con la jerarquía `abstract` + `sealed` para los fallos de negocio, y **`Result/`** con la unión de éxitos + raíz del error. Tres carpetas, tres responsabilidades.
+> 💡 **Consejo:** Para el examen, el esquema completo es: **`Exceptions/`** para lo excepcional (infraestructura, bugs), **`Errors/`** con la jerarquía `closed` + `sealed` para los fallos de negocio, y **`Result/`** con la unión de éxitos + raíz del error. Tres carpetas, tres responsabilidades.
 
 ---
 
@@ -394,7 +428,7 @@ switch (resultado)
 | **Firma que cuenta la historia** | `ResultTransferencia Transferir(...)` revela todos los desenlaces posibles |
 | **`switch` sin `default`** | Exhaustividad: si falta un caso → error CS8509 en tiempo de compilación |
 | **Las dos, juntas** | Un método devuelve `Result` para el negocio y lanza excepción si falla la infraestructura |
-| **Errores en jerarquía** | `Errors/` con raíz `abstract` y hojas `sealed`: un solo caso en la unión, un solo brazo en el `switch` |
+| **Errores en jerarquía** | `Errors/` con raíz `closed` y hojas `sealed`: un solo caso en la unión, un solo brazo en el `switch` |
 | **Tres carpetas** | `Exceptions/` lo excepcional · `Errors/` errores de negocio · `Result/` éxitos y uniones |
 
 ## ¿Qué viene después?
