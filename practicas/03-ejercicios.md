@@ -239,7 +239,7 @@ Compara las dos formas de modelar resultados que vimos en los puntos 9 y 10.
 
 **Implementación requerida:**
 1.  Reutiliza la unión granular del ejercicio anterior y escríbela también: si es `public union ResultRetiro(RetiroRealizado, SinSaldo, CantidadInvalida);`, los tres son casos planos de la unión.
-2.  Reescribe los errores agrupándolos en **una jerarquía** en su carpeta `Errors/`: `public abstract record RetiroError(string Codigo, string Mensaje)` con `SinSaldo` y `CantidadInvalida` como `sealed` anidados, y deja la unión solo con el caso de éxito y la raíz del error (`public union ResultRetiro(RetiroRealizado, RetiroError);`), con un `record Exito;` vacío donde no haya dato que transportar.
+2.  Reescribe los errores agrupándolos en **una jerarquía** en su carpeta `Errors/`: `public closed record RetiroError(string Codigo, string Mensaje)` con `SinSaldo` y `CantidadInvalida` como `sealed` anidados, y deja la unión solo con el caso de éxito y la raíz del error (`public union ResultRetiro(RetiroRealizado, RetiroError);`), con un `record Exito;` vacío donde no haya dato que transportar.
 3.  Propaga el resultado de un validador a un servicio y de ahí a un controlador en las DOS variantes.
 
 **Análisis:**

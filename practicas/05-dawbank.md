@@ -158,7 +158,7 @@ DAWBank/
 ├── Models/
 │   └── Cuenta.cs                     ← record class Cuenta + enum TipoCuenta
 ├── Errors/                           ← ¡SU PROPIA CARPETA! La jerarquía de errores
-│   └── CuentaError.cs                ← abstract + sealed anidados (Fase 2)
+│   └── CuentaError.cs                ← closed + sealed anidados (Fase 2)
 ├── Result/                           ← ¡SU PROPIA CARPETA! No es un modelo
 │   └── Result.cs                     ← Exito, Result y ResultCuenta (Fases 2, 4 y 5)
 ├── Repositories/
@@ -188,18 +188,18 @@ DAWBank/
 
 **Requisitos:**
 
-- `Errors/CuentaError.cs` (namespace `DAWBank.Errors`, **nunca** en `Models/`) con `public abstract record CuentaError(string Codigo, string Mensaje)` y, como `sealed` anidados, `TitularVacio`, `SaldoNegativo(decimal Saldo)` e `IbanInvalido(string Iban)`.
+- `Errors/CuentaError.cs` (namespace `DAWBank.Errors`, **nunca** en `Models/`) con `public closed record CuentaError(string Codigo, string Mensaje)` y, como `sealed` anidados, `TitularVacio`, `SaldoNegativo(decimal Saldo)` e `IbanInvalido(string Iban)`.
 - `Result/Result.cs` (namespace `DAWBank.Result`, **nunca** en `Models/`) con `public record Exito;` (marcador vacío, **jamás un string**) y `public union Result(Exito, CuentaError);`.
 - `Validators/IValidadorApertura.cs` con un único método: `Result Validar(string iban, string titular, decimal saldoInicial)`.
 - `Validators/ValidadorAperturaCuenta.cs` que traduce cada regla rota en **un tipo de error** con su código: `TITULAR_VACIO`, `SALDO_NEGATIVO` e `IBAN_INVALIDO`.
 - Ningún `throw` en el validador: los errores de negocio son **datos tipados**, no excepciones.
 
-Si el `null` del repositorio no explica nada, la solución es que cada capa declare sus resultados. Para eso usamos lo que anunciamos en el punto 9: **los errores van en `Errors/` como jerarquía** (`abstract` + `sealed`, cada uno con sus datos, su código y su mensaje) y **el éxito son clases**. Ojo: **sin genéricos** — un `Result` sin dato no trae la `Cuenta`; eso llegará con `Result<T>` en la UD06.
+Si el `null` del repositorio no explica nada, la solución es que cada capa declare sus resultados. Para eso usamos lo que anunciamos en el punto 9: **los errores van en `Errors/` como jerarquía** (`closed` + `sealed`, cada uno con sus datos, su código y su mensaje) y **el éxito son clases**. Ojo: **sin genéricos** — un `Result` sin dato no trae la `Cuenta`; eso llegará con `Result<T>` en la UD06.
 
 ```csharp
 // Errors/CuentaError.cs → namespace DAWBank.Errors
 /// <summary>Raíz de los errores de negocio de DAWBank.</summary>
-public abstract record CuentaError(string Codigo, string Mensaje)
+public closed record CuentaError(string Codigo, string Mensaje)
 {
     public sealed record TitularVacio
         : CuentaError("TITULAR_VACIO", "El titular no puede estar vacío.");
@@ -759,7 +759,7 @@ Esta es la rúbrica con la que se revisará la práctica. Marca cada punto cuand
 - [ ] Crear las clases concretas en un **único sitio** (el `Program`) e inyectarlas ahí como interfaz: composition root
 - [ ] Usar primary constructor en las clases que reciben dependencias: servicios y controladores
 - [ ] Convertir cada `null` del repositorio en un error de la jerarquía `Errors/`, en la capa que lo detecta
-- [ ] Declarar los errores de negocio como jerarquía `abstract` + `sealed` en `Errors/`: es quien conoce las reglas del dominio
+- [ ] Declarar los errores de negocio como jerarquía `closed` + `sealed` en `Errors/`: es quien conoce las reglas del dominio
 - [ ] Devolver `Result`/`ResultCuenta` desde servicios y validadores, con el éxito como **clase**; reservar las excepciones de `Exceptions/` para lo irrecoverable
 - [ ] Escribir el `switch` sin brazo `default` para conservar la exhaustividad (CS8509)
 - [ ] Primero el diseño en papel —capas, algoritmos y códigos de error—, luego el IDE

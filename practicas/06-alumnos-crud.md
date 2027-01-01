@@ -26,7 +26,7 @@ No hace falta que empieces de cero: copia tu ejemplo de la UD04 y ve transformá
 
 **Objetivos:**
 
-- Convertir el `record Alumno` de la UD04 en una **clase base abstracta** con dos tipos concretos `sealed`.
+- Convertir el `record Alumno` de la UD04 en una **clase base `closed`** con dos tipos concretos `sealed`.
 - Entrenar el «tipo Mayor»: el programa trabaja con `Alumno` y el objeto real es uno u otro.
 - Obligar al compilador a tratar los dos casos: `switch` **sin `default`**.
 
@@ -39,7 +39,7 @@ No hace falta que empieces de cero: copia tu ejemplo de la UD04 y ve transformá
 - El menú de **Añadir** pregunta primero el tipo (`1. Ordinario` / `2. Libre`) y después pide los datos que correspondan.
 - **Listar e imprimir** deben decidir el formato con un `switch` sobre `Alumno` **sin brazo `default`**: si mañana añades un tercer tipo, el compilador tiene que quejarse (CS8509). ⚠️ Ojo: eso **solo** funciona con `closed` — un `abstract` a secas no lo demuestra, porque cualquier otro ensamblado podría añadir subclases (pruébalo).
 
-Esta es la jerarquía que vas a montar: una base abstracta que no se instancia y dos subclases `sealed` que sí. Fíjate en que cada subclase añade **sus propios datos**, y que el programa seguirá hablando con el tipo Mayor (`Alumno`) hasta que necesite abrir la jerarquía.
+Esta es la jerarquía que vas a montar: una base `closed` que no se instancia y dos subclases `sealed` que sí. Fíjate en que cada subclase añade **sus propios datos**, y que el programa seguirá hablando con el tipo Mayor (`Alumno`) hasta que necesite abrir la jerarquía.
 
 ```mermaid
 classDiagram
@@ -123,7 +123,7 @@ Dos puntos que conviene tener claros (en el ejemplo de la UD04 **ya están corre
 
 **Requisitos:**
 
-- `Errors/AlumnoError.cs` (namespace `AlumnosCrud.Errors`, **nunca** en `Models/`): `public abstract record AlumnoError(string Codigo, string Mensaje)` con un `sealed` anidado por cada regla rota de la tabla de abajo.
+- `Errors/AlumnoError.cs` (namespace `AlumnosCrud.Errors`, **nunca** en `Models/`): `public closed record AlumnoError(string Codigo, string Mensaje)` con un `sealed` anidado por cada regla rota de la tabla de abajo.
 - `Result/Result.cs` (namespace `AlumnosCrud.Result`, **nunca** en `Models/`): `public record Exito;` (marcador vacío, **jamás un string**) y `public union Result(Exito, AlumnoError);`.
 - `Validators/IValidadorAlumnos.cs` con el contrato del validador (`Result Validate(Alumno alumno)`); la implementación se declara **`: IValidadorAlumnos`** y el servicio pide la **interfaz**, nunca la clase concreta.
 - `Result Validate(Alumno alumno)` sin ningún `throw` por lo esperado.
@@ -131,7 +131,7 @@ Dos puntos que conviene tener claros (en el ejemplo de la UD04 **ya están corre
 - Reglas nuevas por tipo: si es `AlumnoLibre`, `Sede` no puede estar vacía (`SEDE_OBLIGATORIA`) y `FechaExamen` debe ser futura (`FECHA_INVALIDA`); si es `AlumnoOrdinario`, `Centro` no puede estar vacío (`CENTRO_VACIO`).
 - Los códigos, uno por regla, en la tabla de abajo.
 
-Para eso necesitas lo que anunciamos en el punto 9: **los errores van en `Errors/` como jerarquía** —`abstract` + `sealed`, cada uno con sus datos, su código y su mensaje— y **el éxito son clases**. Sin genéricos, la unión `Result` se queda con dos casos: `Exito` (marcador vacío) y la raíz del error.
+Para eso necesitas lo que anunciamos en el punto 9: **los errores van en `Errors/` como jerarquía** —`closed` + `sealed`, cada uno con sus datos, su código y su mensaje— y **el éxito son clases**. Sin genéricos, la unión `Result` se queda con dos casos: `Exito` (marcador vacío) y la raíz del error.
 
 | Código | Tipo en `Errors/AlumnoError` | Regla rota | Quién lo devuelve |
 | :--- | :--- | :--- | :--- |
@@ -225,7 +225,7 @@ Ninguna de estas ampliaciones toca el diseño de las fases anteriores: eso es ju
 | **Contrato** | `IAlumnosRepository` con las seis operaciones; `GetById`, `Update` y `Delete` devuelven `Alumno?`; `Update` con id aparte (`ArgumentException` si no coincide) |
 | **DIP** | `IAlumnosService` en el controlador, `IAlumnosRepository` e `IValidadorAlumnos` en el servicio; las clases concretas se crean solo en el `Program` y se inyectan como interfaz |
 | **Repositorio** | `Alumno?[]` con acordeón: expansión al 80 %, reducción al 50 % con compactación, borrado lógico, `GetAll` compacto, ids con `with` |
-| **Validador** | `Errors/AlumnoError` (jerarquía `abstract` + `sealed`) y `Result Validate(Alumno)` sin `throw`; reutiliza el DNI con letra de control; cubre `CENTRO_VACIO`, `SEDE_OBLIGATORIA` y `FECHA_INVALIDA` |
+| **Validador** | `Errors/AlumnoError` (jerarquía `closed` + `sealed`) y `Result Validate(Alumno)` sin `throw`; reutiliza el DNI con letra de control; cubre `CENTRO_VACIO`, `SEDE_OBLIGATORIA` y `FECHA_INVALIDA` |
 | **Versión A** | Excepciones personalizadas, servicio con primary constructor y menú con `try/catch` por tipo |
 | **Versión B** | El mismo servicio devuelve `ResultAlumno`; cada `null` se traduce en un `AlumnoError` concreto; el éxito es la clase `Alumno`; consumidor con `switch` sin `default` |
 | **Estilo** | C# 15 (`net11.0`, `LangVersion` 15), `Nullable` estricto, XMLDoc, primary constructors con DI, **sin genéricos propios** |
