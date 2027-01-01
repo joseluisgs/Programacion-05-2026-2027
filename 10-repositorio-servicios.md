@@ -223,7 +223,7 @@ Para eso usamos lo que anunciamos en el punto 9: los errores de negocio se agrup
 namespace DAWBank.Errors;
 
 /// <summary>Raíz de los errores de negocio de DAWBank.</summary>
-public abstract record CuentaError(string Codigo, string Mensaje)
+public closed record CuentaError(string Codigo, string Mensaje)
 {
     // --- Errores del validador (Fase 2) ---
     public sealed record TitularVacio
@@ -272,7 +272,7 @@ public union Result(Exito, CuentaError);
 public union ResultCuenta(Cuenta, CuentaError);
 ```
 
-> 📝 **Nota — las tres carpetas:** los **errores** viven en `Errors/` (`CuentaError.cs`, namespace `DAWBank.Errors`) y las **uniones** en `Result/` (`Result.cs`, namespace `DAWBank.Result`) — nunca en `Models/`. `CuentaError` no es un modelo de negocio ni `Result` tampoco: son piezas de comunicación entre capas, y el alumno debe verlas aparte. Fíjate en que **sin genéricos cada forma de éxito necesita su unión** (`Result` y `ResultCuenta`): en la UD06, `Result<T>` unificará las dos.
+> 📝 **Nota — las tres carpetas:** los **errores** viven en `Errors/` (`CuentaError.cs`, namespace `DAWBank.Errors`) y las **uniones** en `Result/` (`Result.cs`, namespace `DAWBank.Result`) — nunca en `Models/`. `CuentaError` no es un modelo de negocio ni `Result` tampoco: son piezas de comunicación entre capas, y el alumno debe verlas aparte. Fíjate en que **sin genéricos cada forma de éxito necesita su unión** (`Result` y `ResultCuenta`): en la UD06, `Result<T>` unificará las dos. Y si una operación no tiene nada que transportar, en lugar del marcador `Exito` puedes usar el **`bool` como caso de éxito** (punto 9.6): `true` es el éxito y el error siempre va por su canal.
 
 Con el tipo en la mano, el contrato del validador se declara solo:
 
@@ -572,7 +572,7 @@ Es una pregunta legítima, y la respuesta tiene dos partes:
 | **Patrón repositorio** | Contrato (interfaz) + implementaciones (SQL, memoria) + consumidor que pide la interfaz |
 | **`Cuenta?` del repositorio** | Devuelve `null` cuando no encuentra: es el patrón de una búsqueda sin coincidencia |
 | **Problema del `null`** | No dice por qué falló; olvidarlo da excepción y comprobarlo en silencio oculta el fallo |
-| **Errores tipados en `Errors/`** | Jerarquía `abstract CuentaError(Codigo, Mensaje)` con hojas `sealed` que llevan sus datos |
+| **Errores tipados en `Errors/`** | Jerarquía `closed CuentaError(Codigo, Mensaje)` con hojas `sealed` que llevan sus datos |
 | **Uniones en `Result/`** | `Result(Exito, CuentaError)` sin dato y `ResultCuenta(Cuenta, CuentaError)` con dato |
 | **Servicio** | Valida → consulta → opera → devuelve; aquí el `null` se vuelve un `CuentaError` concreto |
 | **`switch` exhaustivo** | El controlador cubre `Cuenta` y `CuentaError` sin `default`; el compilador vigila (CS8509) |
@@ -587,7 +587,7 @@ En el punto 11 repasaremos otros aspectos de C#: cómo se pasan los parámetros 
 - [ ] Pedir siempre la interfaz en el constructor: `ICuentasRepository` e `IValidadorApertura` en el servicio, `ICuentasService` en el controlador — nunca la clase concreta (DIP)
 - [ ] Crear las clases concretas en un **único sitio** (el `Program`) y ahí inyectarlas como interfaz: composition root
 - [ ] Convertir cada `null` del repositorio en un error de la jerarquía `Errors/`, en la capa que lo detecta
-- [ ] Declarar los errores de negocio como jerarquía `abstract` + `sealed` en `Errors/`: es quien conoce las reglas del dominio
+- [ ] Declarar los errores de negocio como jerarquía `closed` + `sealed` en `Errors/`: es quien conoce las reglas del dominio
 - [ ] Mantenerlo **todo tipado**: ni strings de éxito ni excepciones por lo esperado; el error es un valor más de la operación
 - [ ] Devolver `Result` desde servicios y validadores; reservar las excepciones para fallos irrecoverables
 - [ ] Escribir el `switch` sin `default` para que el compilador vigile la exhaustividad

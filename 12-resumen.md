@@ -149,7 +149,7 @@ Repasamos lo esencial tema a tema. Cada bloque es una ficha de repaso rápido.
 - **Excepciones solo para lo excepcional:** infraestructura caída, bugs, imposible de manejar
 - **Errores de negocio como datos:** saldo insuficiente o cuenta inexistente son desenlaces conocidos → una `union` los modela y el compilador obliga a tratarlos
 - **Patrón repositorio:** contrato (interfaz) + implementaciones (SQL y memoria) + consumidor que pide la interfaz
-- **Del `null` al error tipado:** el servicio traduce «no encontrado» en un `CuentaError` con código; los errores de negocio viven en `Errors/` como jerarquía `abstract` + `sealed`
+- **Del `null` al error tipado:** el servicio traduce «no encontrado» en un `CuentaError` con código; los errores de negocio viven en `Errors/` como jerarquía `closed` + `sealed`
 - **Todo tipado, de punta a punta:** ni strings de éxito ni excepciones por lo esperado; el error es parte del dominio de la operación y las excepciones se quedan solo para lo excepcional
 - **Controlador exhaustivo:** `switch` sobre `Result` sin `default`; si falta un caso, error CS8509
 
@@ -228,7 +228,7 @@ Antes de dar por cerrado el tema, asegúrate de poder responder **SÍ** a estas 
 | **DIP** | Inversión de dependencias: depende de abstracciones |
 | **Excepción** | Objeto que describe un fallo excepcional de ejecución |
 | **`Result`** | Unión que modela como datos el éxito (tipos con su dato) y el error (jerarquía `Errors/`) |
-| **Jerarquía de errores** | `abstract record XError(Codigo, Mensaje)` con hojas `sealed` en `Errors/`, una por fallo de negocio |
+| **Jerarquía de errores** | `closed record XError(Codigo, Mensaje)` con hojas `sealed` en `Errors/`, una por fallo de negocio |
 | **Patrón repositorio** | Contrato de acceso a datos con implementaciones intercambiables |
 | **Validador** | Componente que devuelve los errores de un dominio como datos |
 | **`ref` / `out` / `in`** | Modificadores de paso de parámetros por referencia |
